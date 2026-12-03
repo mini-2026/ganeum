@@ -6,7 +6,7 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '';
+const BUILD = '1.27';
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -14,6 +14,13 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v1.27', d: '2026.12.03', items: [
+    "🛠️ 저장된 기록이 망가져 있어도 계산식 칸이 사라지지 않아요",
+    "🔒 이상한 환율 값은 받지 않아요",
+    "↩️ 계산 기록을 지운 뒤에도 '되돌리기'로 살릴 수 있어요",
+    "📏 단위를 lb·oz 기호로 바꾸고, 안내 문구를 다듬었어요",
+    "🧹 예시 화면에서 위쪽을 가리던 알림을 뺐어요"
+  ] },
   { v: 'v1.26', d: '2026.11.27', items: [
     "💶 처음 보이는 통화를 원·달러·유로(핀란드 등)로 바꿨어요. 엔·위안은 '통화 추가·빼기'에서 넣을 수 있어요"
   ] },
@@ -569,8 +576,8 @@ const PACKS = [
     { id: 'k-f2c', name: '화씨 → 섭씨', f: '(화씨 − 32) × 5 ÷ 9' },
     { id: 'k-c2f', name: '섭씨 → 화씨', f: '섭씨 × 9 ÷ 5 + 32' },
     { id: 'k-mi', name: 'mi → km', f: 'mi × 1.609344' },
-    { id: 'k-lb', name: '파운드 → kg', f: '파운드 × 0.45359237' },
-    { id: 'k-oz', name: '온스 → g', f: '온스 × 28.349523' },
+    { id: 'k-lb', name: 'lb → kg', f: '파운드 × 0.45359237' },
+    { id: 'k-oz', name: 'oz → g', f: '온스 × 28.349523' },
     { id: 'k-in', name: '인치 → cm', f: '인치 × 2.54' },
     { id: 'k-gal', name: 'gal → L', f: 'gal × 3.785412', note: '미국 gal 기준' }
   ] },
@@ -582,7 +589,7 @@ const PACKS = [
     { id: 'k-g2don', name: 'g → 돈 (금)', f: '그램 ÷ 3.75' },
     { id: 'k-cm2in', name: 'cm → 인치', f: '센티 ÷ 2.54', note: 'TV·모니터·바지 사이즈' },
     { id: 'k-km2mi', name: 'km → mi', f: 'km ÷ 1.609344' },
-    { id: 'k-kg2lb', name: 'kg → 파운드', f: '킬로그램 ÷ 0.45359237' }
+    { id: 'k-kg2lb', name: 'kg → lb', f: '킬로그램 ÷ 0.45359237' }
   ] },
   { id: 'shop', name: '쇼핑', desc: '개당 가격, 할인에 추가 할인', items: [
     { id: 'k-each', name: '개당 가격', f: '가격 ÷ 개수' },
@@ -665,9 +672,9 @@ function load() {
       }
     }
     if (s.cx && hasOwn(CUR, s.cx.from) && hasOwn(CUR, s.cx.to)) o.cx = { on: s.cx.on !== false, from: s.cx.from, to: s.cx.to };
-    if (s.rates && s.rates.r && s.rates.r.KRW > 0 && s.rates.r.USD > 0 && s.rates.at >= o.rates.at) o.rates = s.rates;
+    if (s.rates && s.rates.r && typeof s.rates.r === 'object' && s.rates.r.KRW > 0 && s.rates.r.USD > 0 && Number.isFinite(s.rates.at) && s.rates.at >= o.rates.at && s.rates.at <= Date.now() + 864e5 && Object.keys(s.rates.r).every(k => { const v = s.rates.r[k]; return typeof v === 'number' && isFinite(v) && v > 0; })) o.rates = s.rates;
     if (Array.isArray(s.presets)) o.presets = s.presets.filter(p => p && typeof p.f === 'string' && typeof p.name === 'string' && typeof p.id === 'string').slice(0, PRESET_MAX);
-    if (s.learned && typeof s.learned === 'object') o.learned = s.learned;
+    if (s.learned && typeof s.learned === 'object' && !Array.isArray(s.learned)) { o.learned = {}; Object.keys(s.learned).slice(0, 300).forEach(k => { const L = s.learned[k]; if (k.length <= 160 && k !== '__proto__' && L && typeof L === 'object' && Number.isFinite(L.n) && Number.isFinite(L.t)) o.learned[k] = L; }); }
     if (Array.isArray(s.hist)) o.hist = s.hist.filter(h => h && typeof h.r === 'number').slice(-HIST_MAX);
     if (Array.isArray(s.fxHist)) o.fxHist = s.fxHist.filter(h => h && typeof h.a === 'number' && isFinite(h.a) && hasOwn(CUR, h.c)).slice(0, 12);
     if (typeof s.tz === 'string') o.tz = s.tz.slice(0, 60);
@@ -873,7 +880,7 @@ function chipTap(btn) {
     const L = S.learned[tail];
     if (L) { L.n++; L.t = Date.now(); }
     const undo = commit(ed, r, { e: String(x) + tail });
-    return toast('자주 쓴 계산 적용', ['되돌리기', undo]);
+    return toast('자주 쓴 계산을 넣었어요', ['되돌리기', undo]);
   }
   const p = S.presets.find(q => q.id === btn.dataset.pid);
   if (!p) return;
@@ -889,7 +896,7 @@ function chipTap(btn) {
   try { r = presetRound(p, calc(p.f, vals)); } catch (e) { return sheetPresetCalc(p, x); }
   const label = chipLabel(p, vals);
   const undo = commit(ed, r, { l: recLabel(p, vals), x: info.primary ? x : null });
-  const where = ed === S.fx ? ` · ${S.fx.active} 금액에 계산했어요` : '';
+  const where = ed === S.fx ? ` · ${S.fx.active} 금액으로 계산했어요` : '';
   if (info.secondary.length) toast(label + ' 적용' + where, ['값 바꾸기', () => { undo(); sheetPresetCalc(p, x); }]);
   else toast(label + ' 적용' + where, ['되돌리기', undo]);
 }
@@ -1126,7 +1133,7 @@ function renderPresets() {
   const q = el.pQ ? el.pQ.value : '';
   const autosQ = autos.filter(k => qMatch(q, prettyExpr(k) + ' ' + k));
   let h = q && !autosQ.length ? '' : '<p class="sect">알아서 찾은 계산<small>같은 계산을 3번 하면 올라와요</small></p>';
-  h += autosQ.length ? autosQ.map(k => `<div class="prow lrow"><div class="pmain"><span class="pname"><i class="coin" aria-hidden="true"></i>${esc(prettyExpr(k))}</span><span class="pnote">${L[k].n}번 계산함 · ${L[k].n >= 3 ? '계산기 칩에 나와요' : '한 번 더 하면 칩에 나와요'}</span></div><div class="pact"><button class="btn sec sm" type="button" data-act="keep" data-k="${esc(k)}">저장</button><button class="iconbtn" type="button" data-act="hide" data-k="${esc(k)}" aria-label="숨기기">${ICON.x}</button></div></div>`).join('')
+  h += autosQ.length ? autosQ.map(k => `<div class="prow lrow"><div class="pmain"><span class="pname"><i class="coin" aria-hidden="true"></i>${esc(prettyExpr(k))}</span><span class="pnote">${L[k].n}번 계산했어요 · ${L[k].n >= 3 ? '계산기 칩에 나와요' : '한 번 더 하면 칩에 나와요'}</span></div><div class="pact"><button class="btn sec sm" type="button" data-act="keep" data-k="${esc(k)}">저장</button><button class="iconbtn" type="button" data-act="hide" data-k="${esc(k)}" aria-label="숨기기">${ICON.x}</button></div></div>`).join('')
     : q ? '' : '<p class="empty">같은 계산을 3번 하면 여기와 계산기 칩에 자동으로 올라와요. 예를 들어 가격마다 × 1.1 + 3,000을 계속 계산하면 칩 하나로 끝나요.</p>';
   if (!q) h += '<p class="sect">계산식 묶음<small>눌러서 한 번에 넣기</small></p><div class="packs">' + PACKS.map(k => {
     const n = k.items.filter(i => S.presets.some(p => p.id === i.id)).length;
@@ -1221,13 +1228,13 @@ function sheetPresetEdit(p, seed) {
   const symMap = { '□': '□', '×': ' × ', '÷': ' ÷ ', '+': ' + ', '−': ' − ', '(': '(', ')': ')', '%': '%' };
   openSheet(`<div class="grab"></div>
     <div class="shead"><h2>${p ? '계산식 고치기' : '새 계산식'}</h2>${CLOSE}</div>
-    ${sug ? `<button class="suggest" type="button" data-act="sug"><span>방금 한 계산으로 만들기</span><b>${esc(prettyExpr(sug.e))}</b><span>앞 숫자 자리에 어떤 값이든 넣어 쓸 수 있게 바꿔 줘요</span></button>` : ''}
+    ${sug ? `<button class="suggest" type="button" data-act="sug"><span>방금 한 계산으로 만들기</span><b>${esc(prettyExpr(sug.e))}</b><span>첫 숫자를 바꿔 넣을 수 있는 계산식으로 만들어요</span></button>` : ''}
     <label class="lbl" for="peF">계산식</label>
     <input class="inp txt" id="peF" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="예: 가격 × (1 − 할인율 ÷ 100)" value="${p ? esc(p.f) : ''}">
     <div class="syms" id="peSyms">${Object.keys(symMap).map(c => `<button class="sym" type="button" data-sym="${c}">${c}</button>`).join('')}</div>
     <p class="hint">가격·인원처럼 이름을 쓰면 입력칸이 저절로 생겨요. 첫 번째 이름에는 계산기 숫자가 들어가요. □는 ‘지금 숫자’라는 뜻이에요.</p>
     <div id="peVars"></div>
-    <label class="lbl" for="peName">이름 <small>비워 두면 계산식으로 지어요</small></label>
+    <label class="lbl" for="peName">이름 <small>비워 두면 계산식이 이름이 돼요</small></label>
     <input class="inp txt" id="peName" maxlength="20" autocomplete="off" placeholder="예: 택배비 포함" value="${p ? esc(p.name) : ''}">
     <p class="hint" id="peCheck" aria-live="polite"></p>
     <div class="btns">${p ? '<button class="btn danger" type="button" data-act="pdel">지우기</button>' : ''}<button class="btn pri" type="button" data-act="psave">저장</button></div>`, sh => {
@@ -1800,7 +1807,6 @@ function demoOn() {
   S.tab = 'calc';
   $('#demoBar').hidden = false;
   histSig = ''; render();
-  toast('예시 화면이에요. 마음껏 눌러 봐도 저장되지 않아요');
 }
 function demoOff() {
   if (!DEMO) return;
@@ -1976,8 +1982,8 @@ el.vCalc.addEventListener('click', e => {
       setTimeout(() => { if (hc.isConnected) { hc.classList.remove('armed'); hc.textContent = '기록 지우기'; } }, 3000);
       return;
     }
-    S.hist = [];
-    return changed();
+    const keepH = S.hist.slice(); S.hist = []; changed();
+    return toast('계산 기록을 지웠어요', ['되돌리기', () => { S.hist = keepH; changed(); }]);
   }
   /* 결과 위의 식을 누르면 다시 불러와 고치기 */
   if (t.closest('#prevline') && S.calc.done && S.calc.prev && S.calc.prev.e) {
@@ -2129,7 +2135,7 @@ if (INAPP) { let w = 0; try { w = +localStorage.getItem(UPD_KEY) || 0; } catch (
 /* DRAFTKEEP v1 — 적던 글 남겨 두기: 앱이 꺼져도 적던 글을 폰 안에만 남겨 두었다가, 같은 칸을 다시 열면 이어서 써요 */
 (function () {
   'use strict';
-  var KEY = '__drafts_v1', MAXAGE = 3 * 864e5, MAXLEN = 5000;
+  var KEY = '__drafts_v1:ganeum', MAXAGE = 3 * 864e5, MAXLEN = 5000;
   var SKIP = /pw|pass|비밀|계좌|acc|card|카드|bank|은행|예금주|holder|search|검색|^q$|find|otp|pin/i;
   var store = {}, pending = {}, live = {}, timer = null, tick = null, mo = null;
   function load() {
