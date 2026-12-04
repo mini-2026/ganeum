@@ -6,7 +6,7 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '1.27';
+const BUILD = '1.28';
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -14,6 +14,9 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v1.28', d: '2026.12.04', items: [
+    "✏️ 백업 비밀번호가 틀렸을 때 어떻게 하면 되는지 같이 알려 드려요",
+  ] },
   { v: 'v1.27', d: '2026.12.03', items: [
     "🛠️ 저장된 기록이 망가져 있어도 계산식 칸이 사라지지 않아요",
     "🔒 이상한 환율 값은 받지 않아요",
@@ -1772,7 +1775,7 @@ function bkUnlock() {
   if (!pw) { bkSet('비밀번호를 넣어 주세요.'); return; }
   if (!LOCK.ok()) { bkSet('이 폰에서는 비밀번호가 걸린 백업을 열 수 없어요.'); return; }
   bkSet('여는 중이에요…', true);
-  LOCK.open(o.lock, pw).then(plain => { BK.locked = null; bkOpened(plain); }, () => bkSet('비밀번호가 맞지 않아요.'));
+  LOCK.open(o.lock, pw).then(plain => { BK.locked = null; bkOpened(plain); }, () => bkSet('비밀번호가 맞지 않아요. 백업할 때 넣은 비밀번호를 다시 넣어 주세요.'));
 }
 function bkApply() {
   const o = BK.pending; if (!o) return;
