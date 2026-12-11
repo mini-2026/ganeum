@@ -6,7 +6,7 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '1.29';
+const BUILD = '1.30';
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -14,6 +14,9 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v1.30', d: '2026.12.11', items: [
+    "✏️ 찾기·계산식 안내 문구를 다른 화면과 같은 말투로 다듬었어요"
+  ] },
   { v: 'v1.29', d: '2026.12.08', items: [
     "🔒 휴대폰 보안 검사(Play 프로텍트)에 걸리지 않도록 앱 안에서 바로 설치하는 기능을 뺐어요. 새 버전은 [업데이트 받기]를 누르면 브라우저에서 받아져요. 받은 파일을 열어 설치하면 돼요",
   ] },
@@ -1150,9 +1153,9 @@ function renderPresets() {
   const shown = S.presets.filter(p => qMatch(q, p.name + ' ' + prettyFormula(p.f) + ' ' + p.f + ' ' + (p.note || '')));
   const mine = shown.filter(p => !isB(p)), base = shown.filter(isB);
   if (!q || mine.length) h += '<p class="sect">내가 넣은 계산식<small>★ 켜면 계산기 칩에 보여요</small></p>';
-  h += mine.length ? mine.map(row).join('') : q ? '' : '<p class="empty">아직 없어요. 위의 ‘새 계산식’으로 만들거나, 계산 기록을 길게 눌러 만들어 보세요.</p>';
+  h += mine.length ? mine.map(row).join('') : q ? '' : '<p class="empty">아직 없어요. 위의 ‘새 계산식’으로 만들거나, 계산 기록을 길게 눌러 만들면 돼요.</p>';
   if (base.length) h += '<p class="sect">기본 계산식<small>가늠에 들어 있는 계산이에요</small></p>' + base.map(row).join('');
-  if (q && !autosQ.length && !shown.length) h += `<p class="qnone">‘${esc(q)}’${eul(q)} 찾지 못했어요. 다른 단어로 찾아 보세요.</p>`;
+  if (q && !autosQ.length && !shown.length) h += `<p class="qnone">‘${esc(q)}’${eul(q)} 찾지 못했어요. 다른 단어로 찾아 주세요.</p>`;
   if (!q && BUILTIN.some(b => !S.presets.find(p => p.id === b.id))) h += '<button class="linkbtn" type="button" data-act="restore">기본 계산식 다시 넣기</button>';
   el.plist.innerHTML = h;
   el.plist.scrollTop = sc;
@@ -1436,7 +1439,7 @@ function sheetImport(pre) {
       if (!v) { box.innerHTML = ''; return; }
       box.innerHTML = got
         ? `<div class="prow"><div class="pmain"><span class="pname">${esc(got.name)}</span><span class="pform">${esc(prettyFormula(got.f))}</span>${got.note ? `<span class="pnote">${esc(got.note)}</span>` : ''}</div></div>`
-        : '<p class="hint err">계산식 링크를 찾지 못했어요. 받은 메시지를 통째로 붙여 넣어 보세요.</p>';
+        : '<p class="hint err">계산식 링크를 찾지 못했어요. 받은 메시지를 통째로 붙여 넣어 주세요.</p>';
     };
     ta.addEventListener('input', upd);
     btn.addEventListener('click', () => {
@@ -1503,7 +1506,7 @@ function sheetCurrencies() {
         if (!li.hidden) n++;
       });
       none.hidden = n > 0;
-      if (!n) none.textContent = `‘${t}’${eul(t)} 찾지 못했어요. 나라 이름이나 통화 코드(예: USD)로 찾아 보세요.`;
+      if (!n) none.textContent = `‘${t}’${eul(t)} 찾지 못했어요. 나라 이름이나 통화 코드(예: USD)로 찾아 주세요.`;
     });
     $('#curList', sh).addEventListener('click', e => {
       const b = e.target.closest('[data-code]');
@@ -1836,7 +1839,7 @@ function sheetHistFind() {
       for (let i = S.hist.length - 1; i >= 0 && list.length < 100; i--) if (qMatch(v, histText(S.hist[i]))) list.push(i);
       const day = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
       box.innerHTML = list.length ? list.map(i => { const h = S.hist[i]; return `<button class="hl" type="button" data-hi2="${i}">${h.e ? prettyExpr(h.e, true) : esc((h.x != null ? fmt(h.x) + ' → ' : '') + h.l)} <b>= ${esc(h.xs ? groupNum(h.xs.replace(/^-/, '')) : fmt(h.r))}</b><small>${day(h.t)}</small></button>`; }).join('')
-        : `<p class="qnone">${S.hist.length ? '맞는 기록이 없어요. 다른 단어로 찾아 보세요.' : '아직 계산 기록이 없어요.'}</p>`;
+        : `<p class="qnone">${S.hist.length ? '맞는 기록이 없어요. 다른 단어로 찾아 주세요.' : '아직 계산 기록이 없어요.'}</p>`;
     };
     q.addEventListener('input', draw);
     box.addEventListener('click', e => {
