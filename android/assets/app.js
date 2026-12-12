@@ -6,7 +6,7 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '1.30';
+const BUILD = '1.31';
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -14,6 +14,9 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v1.31', d: '2026.12.13', items: [
+    "🔔 새 버전 확인이 안 됐을 때 '최신이에요'로 잘못 보이던 문제를 고쳤어요"
+  ] },
   { v: 'v1.30', d: '2026.12.11', items: [
     "✏️ 찾기·계산식 안내 문구를 다른 화면과 같은 말투로 다듬었어요"
   ] },
@@ -1578,7 +1581,7 @@ function updText() {
   if (INAPP && UPD.st === 'fail') return '새 버전을 받지 못했어요. ' + (UPD_WHY[UPD.why] || UPD_WHY.net);
   if (LATEST.checking) return '새 버전을 확인하는 중이에요…';
   if (hasNew()) return `새 버전(<b class="upv">v1.${LATEST.v}</b>)이 나왔어요.${APP.web ? ' 아래 버튼을 누르면 새 버전으로 바뀌어요.' : ''}`;
-  if (LATEST.failed && !LATEST.v) return '새 버전을 확인하지 못했어요. 인터넷 연결을 확인해 주세요.';
+  if (LATEST.failed) return '새 버전을 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
   return LATEST.v ? '지금 쓰는 버전이 최신이에요.' : '새 버전 확인을 눌러 주세요.';
 }
 function updPaint() {
@@ -1609,7 +1612,7 @@ function checkLatest() {
 }
 function autoUpdateCheck() {
   if (!APP.web || DEMO) return;
-  if (Date.now() - LATEST.at > 6 * 3600e3) checkLatest(); else paintVer();
+  if (Date.now() - LATEST.at > 30 * 60e3) checkLatest(); else paintVer();
 }
 /* 앱: 뒤로 가기 키 — 창을 닫고, 다른 탭이면 계산기로, 아니면 앱 종료 */
 window.onBackKey = () => {
