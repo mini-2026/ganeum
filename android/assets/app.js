@@ -6,7 +6,7 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '1.33';
+const BUILD = '1.34';
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -14,6 +14,9 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v1.34', d: '2026.12.13', items: [
+    "🔄 정보 창의 '새 버전 확인'을 동그란 아이콘 버튼으로 바꾸고, 버튼을 누르기 쉽게 했어요"
+  ] },
   { v: 'v1.33', d: '2026.12.13', items: [
     "🎨 왼쪽 아래 버전 표시를 모든 앱과 같은 모양·크기로 맞췄어요. 새 버전이 있으면 연노랑으로 바뀌어요",
     "🗂️ 버전을 누르면 나오는 정보 창을 모든 앱과 같은 카드 모양으로 바꿨어요",
@@ -1603,7 +1606,7 @@ function updPaint() {
   else if (INAPP && UPD.st === 'ok') row.innerHTML = B('get', '설치 화면 다시 열기', true);
   else if (INAPP && UPD.st === 'perm') row.innerHTML = B('get', '설치 허용 켜러 가기', true);
   else if (INAPP && (UPD.st === 'permno' || UPD.st === 'fail')) row.innerHTML = B('get', '다시 해 보기', true) + B('web', '브라우저로 받기');
-  else row.innerHTML = (hasNew() ? B('get', '업데이트', true) : '') + B('check', '새 버전 확인', false, LATEST.checking);
+  else row.innerHTML = (hasNew() ? B('get', '업데이트', true) : '') + `<button class="btn ai-chk${LATEST.checking ? ' spin' : ''}" type="button" data-upd="check" aria-label="새 버전 확인" title="새 버전 확인"${LATEST.checking ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg></button>`;
 }
 function checkLatest() {
   if (APP.preview || LATEST.checking) return;
