@@ -6,7 +6,7 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '1.32';
+const BUILD = '1.33';
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -14,6 +14,11 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v1.33', d: '2026.12.13', items: [
+    "🎨 왼쪽 아래 버전 표시를 모든 앱과 같은 모양·크기로 맞췄어요. 새 버전이 있으면 연노랑으로 바뀌어요",
+    "🗂️ 버전을 누르면 나오는 정보 창을 모든 앱과 같은 카드 모양으로 바꿨어요",
+    "✨ 업데이트 버튼을 작게 줄이고 이름을 '업데이트'로 짧게 바꿨어요"
+  ] },
   { v: 'v1.32', d: '2026.12.13', items: [
     "🔔 새 버전 알림 창을 없앴어요. 새 버전이 나오면 왼쪽 아래 버전 표시가 진한 노란색으로 바뀌어요 — 눌러서 받으면 돼요"
   ] },
@@ -1598,7 +1603,7 @@ function updPaint() {
   else if (INAPP && UPD.st === 'ok') row.innerHTML = B('get', '설치 화면 다시 열기', true);
   else if (INAPP && UPD.st === 'perm') row.innerHTML = B('get', '설치 허용 켜러 가기', true);
   else if (INAPP && (UPD.st === 'permno' || UPD.st === 'fail')) row.innerHTML = B('get', '다시 해 보기', true) + B('web', '브라우저로 받기');
-  else row.innerHTML = (hasNew() ? B('get', APP.web ? '새 버전으로 바꾸기' : '업데이트 받기', true) : '') + B('check', '새 버전 확인', false, LATEST.checking);
+  else row.innerHTML = (hasNew() ? B('get', '업데이트', true) : '') + B('check', '새 버전 확인', false, LATEST.checking);
 }
 function checkLatest() {
   if (APP.preview || LATEST.checking) return;
@@ -1628,18 +1633,18 @@ window.onBackKey = () => {
 window.onSharedText = t => { if (decPreset(String(t || ''))) sheetImport(String(t)); else toast('가늠 계산식 링크가 아니에요'); };
 /* 버전 정보 창: 다른 앱들과 같은 순서 (상태·새 버전 확인 → 백업 → 화면 → 업데이트 내용 → 개인정보) */
 function sheetVersion() {
-  openSheet(`<div class="vsheet"><div class="grab"></div>
-    <div class="shead"><h2>${APP.name}<span class="vtag${hasNew() ? ' up' : ''}">${APP.label}</span></h2>${CLOSE}</div>
-    <p class="hint" id="updMsg" role="status"></p>
-    <div class="row" id="updRow"></div>
-    <p class="lbl">내 기록 백업</p>
-    <div id="bkBox"></div>
-    <p class="lbl">화면</p>
-    <div class="vset" id="vset">${viewHTML()}</div>
-    <p class="lbl">업데이트 내용</p>
-    <ul class="notes">${NOTES.map(n => `<li><b>${esc(n.v)}</b><span>${esc(n.d)}</span><ul>${n.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul></li>`).join('')}</ul>
-    <p class="lbl">개인정보</p>
-    <p class="hint">계산 기록과 계산식은 ${NATIVE ? '이 폰' : '이 브라우저'}에만 저장돼요. 백업 파일은 내가 고른 곳에만 저장되고 인터넷으로 보내지 않아요. 인터넷은 환율을 받고 새 버전을 확인하고 받을 때만 쓰고, 내 정보는 보내지 않아요.</p></div>`, sh => {
+  openSheet(`<div class="vsheet ai-sheet"><div class="grab"></div>
+    <div class="shead"><h2 class="ai-h">${APP.name}<span class="vtag ai-v${hasNew() ? ' up' : ''}">${APP.label}</span></h2>${CLOSE}</div>
+    <div class="ai-card"><p class="hint ai-st" id="updMsg" role="status"></p>
+    <div class="row ai-row" id="updRow"></div></div>
+    <div class="ai-card"><p class="lbl ai-t">내 기록 백업</p>
+    <div id="bkBox"></div></div>
+    <div class="ai-card"><p class="lbl ai-t">화면</p>
+    <div class="vset" id="vset">${viewHTML()}</div></div>
+    <div class="ai-card"><p class="lbl ai-t">업데이트 내용</p>
+    <ul class="notes">${NOTES.map(n => `<li><b>${esc(n.v)}</b><span>${esc(n.d)}</span><ul>${n.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul></li>`).join('')}</ul></div>
+    <div class="ai-card"><p class="lbl ai-t">개인정보</p>
+    <p class="hint">계산 기록과 계산식은 ${NATIVE ? '이 폰' : '이 브라우저'}에만 저장돼요. 백업 파일은 내가 고른 곳에만 저장되고 인터넷으로 보내지 않아요. 인터넷은 환율을 받고 새 버전을 확인하고 받을 때만 쓰고, 내 정보는 보내지 않아요.</p></div></div>`, sh => {
     bkMount(sh); viewMount(sh); updPaint();
     $('#updRow', sh).addEventListener('click', e => {
       const b = e.target.closest('[data-upd]'); if (!b) return;
