@@ -673,88 +673,9 @@
 .end method
 
 .method public final h(J)V
-    .locals 3
+    .locals 0
 
-    .line 1
-    invoke-virtual {p0}, Landroid/app/Activity;->isFinishing()Z
-
-    move-result v0
-
-    if-nez v0, :cond_1
-
-    iget-object v0, p0, Lcom/ganeum/calc/MainActivity;->f:Ljava/lang/String;
-
-    if-nez v0, :cond_0
-
-    goto :goto_0
-
-    :cond_0
-    new-instance v0, Landroid/app/AlertDialog$Builder;
-
-    invoke-direct {v0, p0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
-
-    const-string v1, "\uc0c8 \ubc84\uc804\uc774 \ub098\uc654\uc5b4\uc694"
-
-    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
-
-    move-result-object v0
-
-    new-instance v1, Ljava/lang/StringBuilder;
-
-    const-string v2, "v1."
-
-    invoke-direct {v1, v2}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
-
-    invoke-virtual {v1, p1, p2}, Ljava/lang/StringBuilder;->append(J)Ljava/lang/StringBuilder;
-
-    const-string p1, " \uc5c5\ub370\uc774\ud2b8\uac00 \ub098\uc654\uc5b4\uc694.\n\'\uc5c5\ub370\uc774\ud2b8\'\ub97c \ub204\ub974\uba74 \uc571 \uc548\uc5d0\uc11c \uc0c8 \ubc84\uc804\uc744 \ubc1b\uace0 \uc124\uce58 \ud654\uba74\uc744 \uc5f4\uc5b4\uc694. \uacc4\uc0b0 \uae30\ub85d\uacfc \uacc4\uc0b0\uc2dd\uc740 \uadf8\ub300\ub85c \ub0a8\uc544\uc694."
-
-    invoke-virtual {v1, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
-
-    move-result-object p1
-
-    invoke-virtual {v0, p1}, Landroid/app/AlertDialog$Builder;->setMessage(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
-
-    move-result-object p1
-
-    new-instance p2, La/e;
-
-    const/4 v0, 0x0
-
-    invoke-direct {p2, p0, v0}, La/e;-><init>(Lcom/ganeum/calc/MainActivity;I)V
-
-    const-string v0, "\uc5c5\ub370\uc774\ud2b8"
-
-    invoke-virtual {p1, v0, p2}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
-
-    move-result-object p1
-
-    new-instance p2, La/e;
-
-    const/4 v0, 0x1
-
-    invoke-direct {p2, p0, v0}, La/e;-><init>(Lcom/ganeum/calc/MainActivity;I)V
-
-    const-string v0, "\uc0c8 \uae30\ub2a5 \ubcf4\uae30"
-
-    invoke-virtual {p1, v0, p2}, Landroid/app/AlertDialog$Builder;->setNeutralButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
-
-    move-result-object p1
-
-    const-string p2, "\ub098\uc911\uc5d0"
-
-    const/4 v0, 0x0
-
-    invoke-virtual {p1, p2, v0}, Landroid/app/AlertDialog$Builder;->setNegativeButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
-
-    move-result-object p1
-
-    invoke-virtual {p1}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
-
-    :cond_1
-    :goto_0
+    # 새 버전 알림 팝업은 뺐어요(12/13) — 왼쪽 아래 버전 표시가 진한 노란색으로 바뀌고, 누르면 정보 창에서 받기
     return-void
 .end method
 

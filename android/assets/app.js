@@ -6,7 +6,7 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '1.31';
+const BUILD = '1.32';
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -14,6 +14,9 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v1.32', d: '2026.12.13', items: [
+    "🔔 새 버전 알림 창을 없앴어요. 새 버전이 나오면 왼쪽 아래 버전 표시가 진한 노란색으로 바뀌어요 — 눌러서 받으면 돼요"
+  ] },
   { v: 'v1.31', d: '2026.12.13', items: [
     "🔔 새 버전 확인이 안 됐을 때 '최신이에요'로 잘못 보이던 문제를 고쳤어요"
   ] },
@@ -1557,7 +1560,7 @@ const UPD_WHY = {
 };
 function updWait(on) { try { if (on) localStorage.setItem(UPD_KEY, String(Date.now())); else localStorage.removeItem(UPD_KEY); } catch (e) { /* 무시 */ } }
 function updGet() {
-  if (!INAPP) { try { NATIVE.openUpdate(); } catch (e) { /* 무시 */ } return; }
+  if (!INAPP) { try { NATIVE.updateInBrowser ? NATIVE.updateInBrowser() : NATIVE.openUpdate(); } catch (e) { /* 무시 */ } return; } // 팝업 없이 바로 브라우저로 받기
   if (UPD.st === 'dl') return;
   UPD.st = 'dl'; UPD.n = -1; UPD.why = ''; updPaint();
   try { NATIVE.installUpdate(); } catch (e) { UPD.st = 'fail'; UPD.why = 'open'; updPaint(); }
