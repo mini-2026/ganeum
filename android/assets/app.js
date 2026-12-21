@@ -6,7 +6,7 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '1.35';
+const BUILD = '2.0.0';
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -14,7 +14,7 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
-  { v: 'v1.35', d: '2026.12.21', items: [
+  { v: 'v2.0.0', d: '2026.12.21', items: [
     "☀️ 화면 색 기본값을 '밝게'로 바꿨어요 (정보 창 '화면'에서 바꿀 수 있어요)",
   ] },
   { v: 'v1.34', d: '2026.12.13', items: [
@@ -1543,14 +1543,16 @@ function sheetCurrencies() {
 
 /* ───── 새 버전 확인 (앱: 폰이 GitHub에서 확인 · 웹: GitHub 공개 릴리스 정보만 읽음, 보내는 정보 없음) ───── */
 const RELEASES = 'https://github.com/' + APP.repo + '/releases/';
-const curNo = () => +(String(APP.version).split('.')[1] || 0);
+/* 새 버전 번호(12/21): 릴리스 태그·versionCode = 앞*10000 + 가운데*100 + 끝 (예전 1.x는 x) */
+const curNo = () => { const p = String(APP.version).split('.').map(n => parseInt(n, 10) || 0); return p.length >= 3 ? p[0] * 10000 + p[1] * 100 + p[2] : (p[1] || 0); };
+const vName = n => n >= 10000 ? `${Math.floor(n / 10000)}.${Math.floor(n / 100) % 100}.${n % 100}` : `1.${n}`;
 const LATEST = { v: 0, cur: curNo(), url: '', checking: false, failed: false, at: 0 };
 try { const o = JSON.parse(localStorage.getItem('ganeum-latest') || 'null'); if (o && !NATIVE && +o.v > 0) { LATEST.v = +o.v; LATEST.at = +o.at || 0; } } catch (e) { /* 무시 */ }
 const hasNew = () => !!(LATEST.v && LATEST.v > LATEST.cur);
 /* 새 버전이 있으면 왼쪽 아래 버전 글자를 노란색으로 */
 function paintVer() {
   el.ver.classList.toggle('new', hasNew());
-  el.ver.setAttribute('aria-label', hasNew() ? `버전 ${APP.label}, 새 버전(v1.${LATEST.v})이 나왔어요` : `버전 ${APP.label}, 앱 정보와 업데이트 내용`);
+  el.ver.setAttribute('aria-label', hasNew() ? `버전 ${APP.label}, 새 버전(v${vName(LATEST.v)})이 나왔어요` : `버전 ${APP.label}, 앱 정보와 업데이트 내용`);
   updPaint();
 }
 window.onLatest = (v, cur) => { LATEST.v = +v || 0; LATEST.cur = +cur || LATEST.cur; LATEST.checking = false; LATEST.failed = false; LATEST.at = Date.now(); paintVer(); };
@@ -1594,7 +1596,7 @@ function updText() {
   if (INAPP && UPD.st === 'permno') return "설치 허용이 꺼져 있어서 설치하지 못했어요. '이 출처 허용'을 켜고 다시 해 보거나 브라우저로 받아 주세요.";
   if (INAPP && UPD.st === 'fail') return '새 버전을 받지 못했어요. ' + (UPD_WHY[UPD.why] || UPD_WHY.net);
   if (LATEST.checking) return '새 버전을 확인하는 중이에요…';
-  if (hasNew()) return `새 버전(<b class="upv">v1.${LATEST.v}</b>)이 나왔어요.${APP.web ? ' 아래 버튼을 누르면 새 버전으로 바뀌어요.' : ''}`;
+  if (hasNew()) return `새 버전(<b class="upv">v${vName(LATEST.v)}</b>)이 나왔어요.${APP.web ? ' 아래 버튼을 누르면 새 버전으로 바뀌어요.' : ''}`;
   if (LATEST.failed) return '새 버전을 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
   return LATEST.v ? '지금 쓰는 버전이 최신이에요.' : '새 버전 확인을 눌러 주세요.';
 }
