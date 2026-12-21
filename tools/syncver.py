@@ -15,6 +15,8 @@ m = re.search(r"versionName:\s*'?([0-9.]+)", open('android/apktool.yml', encodin
 if not m:
     sys.exit('apktool.yml에서 versionName을 못 찾았어요')
 VER = m.group(1)
+mc = re.search(r"versionCode:\s*'?(\d+)", open('android/apktool.yml', encoding='utf8').read())
+CODE = mc.group(1) if mc else ''
 
 # (패턴, 빌드 때 고칠지). 가운데 묶음이 버전 번호예요.
 PATS = [
@@ -23,6 +25,7 @@ PATS = [
     (r"(const BUILD = ')([0-9.]*)(')", True),                  # 가늠 (저장소에서는 비워 둠)
     (r'(<meta name="app-version" content=")([0-9.]*)(")', True),  # 덤푸
     (r'(window\.APP_INFO=\{[^\n]*?"version": ")([0-9.]*)(")', True),  # 챙김이·Doodle·N빵
+    (r"(const CODE = )([0-9]*)(;)", True),                    # 가늠 새 버전 비교용 versionCode
     (r"(const NOTES = \[\s*\{ v: 'v)([0-9.]*)(')", False),     # 가늠 업데이트 내용 맨 위
 ]
 
@@ -35,13 +38,14 @@ for f in sorted(files):
     for pat, fix in PATS:
         def rep(mo):
             global bad
-            if mo.group(2) == VER or (mo.group(2) == '' and CHECK):
+            want = CODE if 'CODE' in mo.re.pattern else VER
+            if mo.group(2) == want or (mo.group(2) == '' and CHECK):
                 return mo.group(0)
             if CHECK or not fix:
                 bad += 1
-                print(f'{f}: 화면 버전 {mo.group(2) or "(비어 있음)"} ≠ apktool.yml {VER}')
+                print(f'{f}: 화면 버전 {mo.group(2) or "(비어 있음)"} ≠ apktool.yml {want}')
                 return mo.group(0)
-            return mo.group(1) + VER + mo.group(3)
+            return mo.group(1) + want + mo.group(3)
         t = re.sub(pat, rep, t)
     if t != s:
         open(f, 'w', encoding='utf8').write(t)
