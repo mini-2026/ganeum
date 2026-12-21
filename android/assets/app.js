@@ -6,7 +6,8 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '1.35';
+const BUILD = '2.0.0';
+const CODE = 36; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -14,6 +15,10 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v2.0.0', d: '2026.12.21', items: [
+    "☀️ 화면이 어둡게 보이던 문제를 고쳤어요 — 업데이트하면 한 번 '밝게'로 맞춰요 (어둡게 쓰려면 정보 창 '화면'에서 다시 골라 주세요)",
+    "🔢 버전 표시를 새 방식(2.0.0)으로 바꿨어요",
+  ] },
   { v: 'v1.35', d: '2026.12.21', items: [
     "☀️ 화면 색 기본값을 '밝게'로 바꿨어요 (정보 창 '화면'에서 바꿀 수 있어요)",
   ] },
@@ -1543,14 +1548,14 @@ function sheetCurrencies() {
 
 /* ───── 새 버전 확인 (앱: 폰이 GitHub에서 확인 · 웹: GitHub 공개 릴리스 정보만 읽음, 보내는 정보 없음) ───── */
 const RELEASES = 'https://github.com/' + APP.repo + '/releases/';
-const curNo = () => +(String(APP.version).split('.')[1] || 0);
+const curNo = () => CODE;
 const LATEST = { v: 0, cur: curNo(), url: '', checking: false, failed: false, at: 0 };
 try { const o = JSON.parse(localStorage.getItem('ganeum-latest') || 'null'); if (o && !NATIVE && +o.v > 0) { LATEST.v = +o.v; LATEST.at = +o.at || 0; } } catch (e) { /* 무시 */ }
 const hasNew = () => !!(LATEST.v && LATEST.v > LATEST.cur);
 /* 새 버전이 있으면 왼쪽 아래 버전 글자를 노란색으로 */
 function paintVer() {
   el.ver.classList.toggle('new', hasNew());
-  el.ver.setAttribute('aria-label', hasNew() ? `버전 ${APP.label}, 새 버전(v1.${LATEST.v})이 나왔어요` : `버전 ${APP.label}, 앱 정보와 업데이트 내용`);
+  el.ver.setAttribute('aria-label', hasNew() ? `버전 ${APP.label}, 새 버전${LATEST.name ? '(v' + LATEST.name + ')' : ''}이 나왔어요` : `버전 ${APP.label}, 앱 정보와 업데이트 내용`);
   updPaint();
 }
 window.onLatest = (v, cur) => { LATEST.v = +v || 0; LATEST.cur = +cur || LATEST.cur; LATEST.checking = false; LATEST.failed = false; LATEST.at = Date.now(); paintVer(); };
@@ -1594,7 +1599,7 @@ function updText() {
   if (INAPP && UPD.st === 'permno') return "설치 허용이 꺼져 있어서 설치하지 못했어요. '이 출처 허용'을 켜고 다시 해 보거나 브라우저로 받아 주세요.";
   if (INAPP && UPD.st === 'fail') return '새 버전을 받지 못했어요. ' + (UPD_WHY[UPD.why] || UPD_WHY.net);
   if (LATEST.checking) return '새 버전을 확인하는 중이에요…';
-  if (hasNew()) return `새 버전(<b class="upv">v1.${LATEST.v}</b>)이 나왔어요.${APP.web ? ' 아래 버튼을 누르면 새 버전으로 바뀌어요.' : ''}`;
+  if (hasNew()) return `새 버전${LATEST.name ? '(<b class="upv">v' + esc(LATEST.name) + '</b>)' : ''}이 나왔어요.${APP.web ? ' 아래 버튼을 누르면 새 버전으로 바뀌어요.' : ''}`;
   if (LATEST.failed) return '새 버전을 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
   return LATEST.v ? '지금 쓰는 버전이 최신이에요.' : '새 버전 확인을 눌러 주세요.';
 }
@@ -1619,6 +1624,7 @@ function checkLatest() {
     const n = +String(j && j.tag_name || '').replace(/\D/g, '');
     if (!n) throw new Error('tag');
     const u = String(j.html_url || '');
+    const nm = String(j && j.name || '').match(/v(\d+(?:\.\d+)+)\s*$/); LATEST.name = nm ? nm[1] : '';
     LATEST.v = n; LATEST.url = u.indexOf(RELEASES) === 0 ? u : RELEASES + 'latest'; LATEST.at = Date.now();
     try { localStorage.setItem('ganeum-latest', JSON.stringify({ v: n, at: LATEST.at })); } catch (e) { /* 무시 */ }
     LATEST.checking = false; paintVer();
@@ -1666,7 +1672,7 @@ function sheetVersion() {
 
 /* ───── 화면: 밝게·어둡게, 글자 크기 (이 폰에만 저장) ───── */
 const VIEW_KEY = 'ganeum-view';
-const VIEW = (() => { try { const v = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}'); return { theme: ['light', 'dark'].includes(v.theme) || (v.theme === 'auto' && v.thLight) ? v.theme : 'light', thLight: true, /* 기본 밝게(12/21), 예전 기본 auto는 한 번만 밝게 */ size: v.size === 1.2 ? 1.3 : [1, 1.1, 1.3].includes(v.size) ? v.size : 1 }; } catch (e) { return { theme: 'auto', size: 1 }; } })();
+const VIEW = (() => { try { const v = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}'); return { theme: ['auto', 'light', 'dark'].includes(v.theme) && v.thLight2 ? v.theme : 'light', thLight: true, thLight2: true, /* 12/21 저장된 화면 색을 한 번 밝게 */ /* 기본 밝게(12/21), 예전 기본 auto는 한 번만 밝게 */ size: v.size === 1.2 ? 1.3 : [1, 1.1, 1.3].includes(v.size) ? v.size : 1 }; } catch (e) { return { theme: 'light', size: 1 }; } })();
 function viewApply() {
   const r = document.documentElement;
   if (VIEW.theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', VIEW.theme);
