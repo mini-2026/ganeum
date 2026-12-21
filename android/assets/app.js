@@ -6,7 +6,7 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '1.34';
+const BUILD = '1.35';
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -14,6 +14,9 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v1.35', d: '2026.12.21', items: [
+    "☀️ 화면 색 기본값을 '밝게'로 바꿨어요 (정보 창 '화면'에서 바꿀 수 있어요)",
+  ] },
   { v: 'v1.34', d: '2026.12.13', items: [
     "🔄 정보 창의 '새 버전 확인'을 동그란 아이콘 버튼으로 바꾸고, 버튼을 누르기 쉽게 했어요"
   ] },
@@ -1663,7 +1666,7 @@ function sheetVersion() {
 
 /* ───── 화면: 밝게·어둡게, 글자 크기 (이 폰에만 저장) ───── */
 const VIEW_KEY = 'ganeum-view';
-const VIEW = (() => { try { const v = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}'); return { theme: ['auto', 'light', 'dark'].includes(v.theme) ? v.theme : 'auto', size: v.size === 1.2 ? 1.3 : [1, 1.1, 1.3].includes(v.size) ? v.size : 1 }; } catch (e) { return { theme: 'auto', size: 1 }; } })();
+const VIEW = (() => { try { const v = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}'); return { theme: ['light', 'dark'].includes(v.theme) || (v.theme === 'auto' && v.thLight) ? v.theme : 'light', thLight: true, /* 기본 밝게(12/21), 예전 기본 auto는 한 번만 밝게 */ size: v.size === 1.2 ? 1.3 : [1, 1.1, 1.3].includes(v.size) ? v.size : 1 }; } catch (e) { return { theme: 'auto', size: 1 }; } })();
 function viewApply() {
   const r = document.documentElement;
   if (VIEW.theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', VIEW.theme);
