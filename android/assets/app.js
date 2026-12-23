@@ -6,8 +6,8 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '2.0.1';
-const CODE = 37; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
+const BUILD = '2.0.2';
+const CODE = 38; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -15,6 +15,10 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v2.0.2', d: '2026.12.23', items: [
+    "✈️ 환율 탭에 여행 예산이 생겼어요. 총예산과 마지막 날을 넣으면 쓸 때마다 빼서 남은 돈과 하루에 쓸 수 있는 돈을 보여 드려요",
+    "💾 백업한 지 오래되면 화면 위에 한 줄로 알려 드리고, 정보 창에서 마지막 백업 날짜를 볼 수 있어요",
+  ] },
   { v: 'v2.0.1', d: '2026.12.23', items: [
     "📝 웹에서 '다음부터 묻지 않기' 설정이 다른 앱에까지 적용되던 문제를 고쳤어요",
   ] },
@@ -673,10 +677,12 @@ function defaults() {
     fx: { list: ['KRW', 'USD', 'EUR'], active: 'USD', expr: '', done: false },
     cx: { on: true, from: 'KRW', to: 'USD' },
     rates: { r: clone(RATE_SNAPSHOT.r), at: RATE_SNAPSHOT.at, src: RATE_SNAPSHOT.src, got: 0 },
-    presets: clone(BUILTIN), learned: {}, hist: [], fxHist: [], tz: '', upd: 0, bi: 2
+    presets: clone(BUILTIN), learned: {}, hist: [], fxHist: [], tz: '', upd: 0, bi: 2,
+    budget: { on: false, total: 0, cur: 'USD', until: '', spent: [] }
   };
 }
 const HIST_MAX = 200;
+const BG_MAX = 300; /* 여행 예산의 지출 기록은 300개까지 */
 const PRESET_MAX = 500; /* 계산식은 500개까지 (넘게 넣으려 하면 알려 드려요. 불러올 때 잘라 내 지워지는 일이 없게) */
 function presetRoom(n) {
   if (S.presets.length + (n || 1) <= PRESET_MAX) return true;
@@ -690,6 +696,13 @@ function load() {
   if (!s || s.v !== 1) return o;
   try {
     if (['calc', 'fx', 'preset'].includes(s.tab)) o.tab = s.tab;
+    if (s.budget && typeof s.budget === 'object') {
+      const b = s.budget, cur = hasOwn(CUR, b.cur) ? b.cur : 'KRW';
+      const total = +b.total;
+      const spent = Array.isArray(b.spent) ? b.spent.filter(x => x && isFinite(+x.a) && +x.a > 0 && hasOwn(CUR, x.c)).slice(0, BG_MAX)
+        .map(x => ({ a: +x.a, c: x.c, t: +x.t || 0 })) : [];
+      o.budget = { on: !!b.on, total: isFinite(total) && total > 0 ? Math.min(total, 1e12) : 0, cur: cur, until: /^\d{4}-\d{2}-\d{2}$/.test(b.until || '') ? b.until : '', spent: spent };
+    }
     if (s.calc && typeof s.calc.expr === 'string') {
       const pv = s.calc.prev;
       o.calc = { expr: s.calc.expr.slice(0, 120), done: !!s.calc.done, prev: pv && (typeof pv.e === 'string' || typeof pv.l === 'string') ? pv : null };
@@ -1103,6 +1116,83 @@ function renderFxStatus() {
   el.fxRefresh.classList.toggle('spin', fxBusy);
 }
 
+
+/* ───── 여행 예산: 총예산을 정해 두면 쓸 때마다 빼서 남은 돈과 하루에 쓸 수 있는 돈을 보여 줘요 ───── */
+const bgToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function bgSpent() {
+  const b = S.budget;
+  return b.spent.reduce((n, x) => n + conv(x.a, x.c, b.cur), 0);
+}
+function bgDaysLeft() {
+  const b = S.budget;
+  if (!b.until) return 0;
+  const end = new Date(b.until + 'T23:59:59'), now = new Date();
+  if (isNaN(end)) return 0;
+  return Math.max(1, Math.ceil((end - now) / 864e5));
+}
+function bgHTML() {
+  const b = S.budget, unit = b.cur === 'KRW' ? '원' : ' ' + b.cur;
+  if (!b.on) {
+    return `<div class="bg"><p class="sect" style="margin:6px 0 2px">여행 예산</p>` +
+      `<p class="hint" style="margin:0 0 8px">예산을 정해 두면 쓸 때마다 빼서 남은 돈을 보여 드려요</p>` +
+      `<button class="addcur" type="button" data-act="bgOn">${ICON.plus}예산 정하기</button></div>`;
+  }
+  const used = bgSpent(), left = b.total - used, days = bgDaysLeft();
+  const perDay = days && left > 0 ? left / days : 0;
+  const over = left < 0;
+  return `<div class="bg${over ? ' over' : ''}"><p class="sect" style="margin:6px 0 2px">여행 예산` +
+    `<button class="hclear" type="button" data-act="bgEdit">고치기</button></p>` +
+    `<p class="bgleft">${over ? '예산보다 ' : '남은 돈 '}<b>${esc(money(Math.abs(left), b.cur))}${esc(unit)}</b>${over ? ' 더 썼어요' : ''}</p>` +
+    `<p class="hint" style="margin:2px 0 8px">예산 ${esc(money(b.total, b.cur))}${esc(unit)} · 쓴 돈 ${esc(money(used, b.cur))}${esc(unit)}` +
+    (days ? ` · ${days}일 남음${perDay ? ` · 하루 ${esc(money(perDay, b.cur))}${esc(unit)}` : ''}` : '') + `</p>` +
+    `<div class="row"><button class="btn sec" type="button" data-act="bgAdd">지금 금액 빼기</button>` +
+    (b.spent.length ? `<button class="btn sec" type="button" data-act="bgUndo">마지막 지출 되돌리기</button>` : '') + `</div></div>`;
+}
+/* 예산 정하기·고치기 창 */
+function sheetBudget() {
+  const b = S.budget;
+  openSheet(`<div class="grab"></div>
+    <div class="shead"><h2>여행 예산</h2>${CLOSE}</div>
+    <p class="hint">총예산과 여행 마지막 날을 넣으면, 쓸 때마다 빼서 남은 돈과 하루에 쓸 수 있는 돈을 보여 드려요.</p>
+    <label class="bgf"><span>총예산</span><input class="pw" id="bgTotal" type="text" inputmode="decimal" maxlength="15" value="${b.total ? esc(String(b.total)) : ''}" placeholder="예: 1500" aria-label="총예산"></label>
+    <label class="bgf"><span>통화</span><select class="pw" id="bgCur" aria-label="예산 통화">${S.fx.list.map(c => `<option value="${c}"${c === b.cur ? ' selected' : ''}>${esc(CUR[c][0])} (${c === 'KRW' ? '원' : c})</option>`).join('')}</select></label>
+    <label class="bgf"><span>마지막 날</span><input class="pw" id="bgUntil" type="date" value="${esc(b.until)}" min="${bgToday()}" aria-label="여행 마지막 날"></label>
+    <p class="hint" id="bgErr" role="status"></p>
+    <div class="row"><button class="btn" type="button" data-act="bgSave">저장</button>${b.on ? `<button class="btn sec" type="button" data-act="bgOff">예산 그만 쓰기</button>` : ''}</div>`, sh => {
+    const sv = $('[data-act="bgSave"]', sh); if (sv) sv.addEventListener('click', bgSave);
+    const off = $('[data-act="bgOff"]', sh);
+    if (off) off.addEventListener('click', () => {
+      const keep = { ...S.budget, spent: S.budget.spent.slice() };
+      S.budget = { on: false, total: 0, cur: keep.cur, until: '', spent: [] };
+      changed(); closeSheet();
+      toast('여행 예산을 그만 썼어요', ['되돌리기', () => { S.budget = keep; changed(); }]);
+    });
+  });
+}
+function bgSave() {
+  const t = +String(($('#bgTotal') || {}).value || '').replace(/[,\s]/g, '');
+  const cur = (($('#bgCur') || {}).value) || 'KRW';
+  const until = (($('#bgUntil') || {}).value) || '';
+  const err = $('#bgErr');
+  if (!isFinite(t) || t <= 0) { if (err) err.textContent = '총예산을 숫자로 넣어 주세요'; return; }
+  if (t > 1e12) { if (err) err.textContent = '총예산이 너무 커요'; return; }
+  if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) { if (err) err.textContent = '마지막 날을 다시 골라 주세요'; return; }
+  const b = S.budget;
+  b.on = true; b.total = t; b.cur = hasOwn(CUR, cur) ? cur : 'KRW'; b.until = until;
+  changed(); closeSheet();
+  toast('여행 예산을 정했어요');
+}
+/* 환율 탭에 넣은 금액을 지출로 빼기 */
+function bgAddCurrent() {
+  const fx = S.fx, v = edValue(fx);
+  if (v == null || !isFinite(v) || v <= 0) return toast('먼저 금액을 넣어 주세요');
+  const b = S.budget;
+  b.spent.unshift({ a: v, c: fx.active, t: Date.now() });
+  if (b.spent.length > BG_MAX) b.spent.length = BG_MAX;
+  changed();
+  toast(`${money(v, fx.active)}${fx.active === 'KRW' ? '원' : ' ' + fx.active}을 뺐어요`, ['되돌리기', () => { b.spent.shift(); changed(); }]);
+}
+
 /* 환율 탭도 계산기처럼 결과를 복사: "100 USD = 133,804원 = 15,788 JPY …" */
 function fxText() {
   const fx = S.fx, v = edValue(fx);
@@ -1131,7 +1221,7 @@ function renderFX() {
     const sz = len > 17 ? ' s' : len > 12 ? ' m' : '';
     const rate = c === 'KRW' ? '' : `<span class="rate">${info[3]} ${c} = ${money(conv(info[3], c, 'KRW'), 'KRW')}원</span>`;
     return `<li class="fxrow${on ? ' on' : ''}" data-code="${c}" role="button" tabindex="0" aria-label="${info[0]}${on ? ' 입력 중' : ''}"><span class="flag" aria-hidden="true">${info[1]}</span><span class="cinfo"><span class="code">${c}</span><span class="cname">${info[0]}</span></span><span class="cval"><span class="amt${sz}">${amt}</span>${rate}</span></li>`;
-  }).join('') + `<li class="fxfoot">${S.fxHist.length ? `<p class="sect" style="margin:6px 0 2px">최근 환산<button class="hclear" type="button" data-act="fhclear">지우기</button></p><p class="hint" style="margin:0 0 4px">누르면 그 금액으로 다시 계산해요</p><div class="fxrecent">${S.fxHist.map((h, i) => `<button class="chip" type="button" data-fh="${i}">${CUR[h.c][1]} ${esc(money(h.a, h.c))} ${h.c === 'KRW' ? '원' : h.c}</button>`).join('')}</div>` : ''}<button class="addcur" type="button" data-act="cur">${ICON.plus}통화 추가·빼기</button><p class="credit">${credit} · 하루 한 번 바뀌는 기준 환율이라, 은행에서 실제로 바꿀 땐 수수료만큼 차이가 나요.</p></li>`;
+  }).join('') + `<li class="fxfoot">${bgHTML()}${S.fxHist.length ? `<p class="sect" style="margin:6px 0 2px">최근 환산<button class="hclear" type="button" data-act="fhclear">지우기</button></p><p class="hint" style="margin:0 0 4px">누르면 그 금액으로 다시 계산해요</p><div class="fxrecent">${S.fxHist.map((h, i) => `<button class="chip" type="button" data-fh="${i}">${CUR[h.c][1]} ${esc(money(h.a, h.c))} ${h.c === 'KRW' ? '원' : h.c}</button>`).join('')}</div>` : ''}<button class="addcur" type="button" data-act="cur">${ICON.plus}통화 추가·빼기</button><p class="credit">${credit} · 하루 한 번 바뀌는 기준 환율이라, 은행에서 실제로 바꿀 땐 수수료만큼 차이가 나요.</p></li>`;
   el.fxlist.scrollTop = sc;
 }
 
@@ -1724,6 +1814,54 @@ const LOCK = (() => {
 const BK = { msg: '', busy: false, pending: null, locked: null, weakOk: '' };
 /* 안내를 다시 그려도 넣은 비밀번호가 지워지지 않게 */
 function keepPw(pw) { const i = $('#bkPw', el.sheet); if (i) { i.value = pw; try { i.focus(); } catch (e) { /* 무시 */ } } }
+  /* ── 백업 알림: 마지막으로 백업한 때를 기록하고, 오래 지났으면 화면 아래에 한 줄로 알려 준다 (12/23).
+     앱이 APP_INFO.backup.hasData = fn -> true/false 를 주면 그걸 쓰고, 없으면 저장된 기록 크기로 짐작한다 ── */
+  var BAK_ID = 'bak:' + (APP.repo || APP.name || 'app'), BAK_OLD = 30, BAK_HUSH = 14;
+  function bakNum(k) { try { return +localStorage.getItem(k) || 0; } catch (e) { return 0; } }
+  function bakStamp(k) { try { localStorage.setItem(k, String(Date.now())); } catch (e) { /* 저장 공간이 차도 그냥 넘어간다 */ } }
+  function bakMark() { bakStamp(BAK_ID + ':at'); bakClose(); }
+  function bakDays() { var v = bakNum(BAK_ID + ':at'); return v ? Math.floor((Date.now() - v) / 864e5) : -1; }
+  function bakLine() {
+    var d = bakDays();
+    return '<p class="hint">' + (d < 0 ? '아직 백업한 적이 없어요' : '마지막 백업: ' + (d === 0 ? '오늘' : d + '일 전')) + '</p>';
+  }
+  function bakHasData() {
+    var n = 0;
+    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('bak:') !== 0) n += (localStorage.getItem(k) || '').length; } } catch (e) { return false; }
+    return n > 1500;
+  }
+  var bakHost = null;
+  function bakClose() { if (bakHost) { try { bakHost.remove(); } catch (e) { /* 무시 */ } bakHost = null; } }
+  function bakShow() {
+    if (bakHost || !document.body) return;
+    var d = bakDays();
+    if (d >= 0 && d < BAK_OLD) return;
+    if (Date.now() - bakNum(BAK_ID + ':snz') < BAK_HUSH * 864e5) return;
+    if (!bakHasData()) return;
+    bakHost = document.createElement('div');
+    bakHost.style.cssText = 'position:fixed;left:0;right:0;top:calc(8px + env(safe-area-inset-top,0px));z-index:2147482000;pointer-events:none';
+    document.body.appendChild(bakHost);
+    var sr = bakHost.attachShadow ? bakHost.attachShadow({ mode: 'open' }) : bakHost;
+    sr.innerHTML = '<style>:host{all:initial}' +
+      '.b{font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;display:flex;align-items:center;gap:10px;' +
+      'margin:0 10px;padding:12px 14px;border-radius:16px;background:#fffdf2;border:1px solid #F5B400;' +
+      'box-shadow:0 6px 20px rgba(0,0,0,.14);color:#16202b;box-sizing:border-box;pointer-events:auto}' +
+      '.t{flex:1;min-width:0}.t b{display:block;font-size:15px;font-weight:700}.t small{display:block;color:#4a5664;font-size:13px;margin-top:2px}' +
+      'button{font:inherit;border:0;border-radius:12px;cursor:pointer;min-width:48px;min-height:48px}' +
+      '.go{background:#16202b;color:#fff;font-weight:700;padding:0 14px}' +
+      '.x{background:transparent;color:#4a5664;font-size:20px;line-height:1;width:48px}' +
+      '@media (prefers-color-scheme:dark){.b{background:#2b2721;border-color:#F5B400;color:#f2f5f7}.t small{color:#c3ccd6}.go{background:#F5B400;color:#201a0c}.x{color:#c3ccd6}}' +
+      '</style><div class="b"><span class="t"><b>' + (d < 0 ? '아직 백업한 적이 없어요' : '백업한 지 ' + d + '일 지났어요') + '</b>' +
+      '<small>폰을 바꾸거나 앱을 지우면 기록이 사라져요</small></span>' +
+      '<button class="go" type="button" data-b="now">백업</button>' +
+      '<button class="x" type="button" data-b="later" aria-label="나중에 하기">\u00d7</button></div>';
+    sr.addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('[data-b]') : null; if (!t) return;
+      if (t.getAttribute('data-b') === 'later') { bakStamp(BAK_ID + ':snz'); bakClose(); return; }
+      bakClose(); try { open(); } catch (er) { /* 무시 */ }
+    });
+  }
+  setTimeout(function () { try { bakShow(); } catch (e) { /* 무시 */ } }, 2500);
 function bkHTML() {
   const p = BK.pending, d = p && p.at ? new Date(p.at) : null, dis = BK.busy ? ' disabled' : '';
   let h;
@@ -1737,7 +1875,7 @@ function bkHTML() {
       <input class="pw" id="bkUpw" type="password" autocomplete="off" maxlength="40" placeholder="백업 비밀번호" aria-label="백업 비밀번호">
       <div class="row"><button class="btn main" type="button" data-bk="unlock"${dis}>열기</button><button class="btn sec" type="button" data-bk="cancel">취소</button></div>`;
   } else {
-    h = `<p class="hint">폰을 바꾸거나 앱을 지우기 전에 파일로 저장해 두면 좋아요. 파일은 내가 고른 곳에만 저장되고 인터넷으로 보내지 않아요.</p>
+    h = bakLine() + `<p class="hint">폰을 바꾸거나 앱을 지우기 전에 파일로 저장해 두면 좋아요. 파일은 내가 고른 곳에만 저장되고 인터넷으로 보내지 않아요.</p>
       ${LOCK.ok() ? `<input class="pw" id="bkPw" type="password" autocomplete="new-password" maxlength="40" placeholder="비밀번호 (선택, ${PW_MIN}글자 이상)" aria-label="백업 비밀번호 (선택, ${PW_MIN}글자 이상). 넣으면 이 비밀번호로 잠가요">` : ''}
       <div class="row"><button class="btn sec" type="button" data-bk="save"${dis}>백업 파일로 저장</button><button class="btn sec" type="button" data-bk="open"${dis}>백업 불러오기</button></div>`;
   }
@@ -1775,7 +1913,7 @@ function bkSave() {
   bkSet('비밀번호로 잠근 백업 파일을 만드는 중이에요…', true);
   LOCK.seal(text, pw).then(o => write(JSON.stringify(Object.assign({}, head, { enc: 1, lock: o }))), () => bkDone(false));
 }
-function bkDone(ok, why) { bkSet(ok ? '백업 파일을 저장했어요. 새 폰에서는 이 화면의 "백업 불러오기"로 넣으면 돼요.' : why === 'cancel' ? '' : '백업 파일을 저장하지 못했어요. 다시 해 주세요.'); }
+function bkDone(ok, why) { if (ok) bakMark(); bkSet(ok ? '백업 파일을 저장했어요. 새 폰에서는 이 화면의 "백업 불러오기"로 넣으면 돼요.' : why === 'cancel' ? '' : '백업 파일을 저장하지 못했어요. 다시 해 주세요.'); }
 function bkOpen() {
   if (BK.busy) return;
   BK.pending = null; BK.locked = null;
@@ -2042,6 +2180,13 @@ el.vCalc.addEventListener('click', e => {
 });
 el.fxlist.addEventListener('click', e => {
   if (e.target.closest('[data-act="cur"]')) return sheetCurrencies();
+  if (e.target.closest('[data-act="bgOn"]') || e.target.closest('[data-act="bgEdit"]')) return sheetBudget();
+  if (e.target.closest('[data-act="bgAdd"]')) return bgAddCurrent();
+  if (e.target.closest('[data-act="bgUndo"]')) {
+    const b = S.budget; if (!b.spent.length) return;
+    const gone = b.spent.shift(); changed();
+    return toast('마지막 지출을 되돌렸어요', ['다시 빼기', () => { b.spent.unshift(gone); changed(); }]);
+  }
   const fc = e.target.closest('[data-act="fhclear"]');
   if (fc) {
     if (!fc.classList.contains('armed')) {

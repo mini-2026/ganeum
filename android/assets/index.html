@@ -146,6 +146,15 @@ input{font:inherit;color:inherit;margin:0}
 .caret{display:inline-block;width:2px;height:.9em;margin-left:3px;vertical-align:-.08em;background:var(--jade);animation:blink 1.05s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 .fxfoot{display:flex;flex-direction:column;gap:6px;padding:6px 10px 14px}
+.bg{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 4px}
+.bg.over{border-color:#d9534f}
+.bgleft{margin:0;font-size:15px;color:var(--ink2)}
+.bgleft b{font-size:22px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+.bg.over .bgleft b{color:#d9534f}
+.bg .row{gap:8px}
+.bgf{display:flex;align-items:center;gap:10px;margin:8px 0}
+.bgf>span{flex:0 0 70px;font-size:14px;color:var(--ink2)}
+.bgf>.pw{flex:1;min-width:0;min-height:48px}
 .addcur{align-self:flex-start;min-height:48px;display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--jade)}
 .addcur svg{width:18px;height:18px}
 .credit{margin:0;font-size:14px;line-height:1.55;color:var(--ink-3);word-break:keep-all}
