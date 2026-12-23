@@ -6,8 +6,8 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '2.0.0';
-const CODE = 36; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
+const BUILD = '2.0.1';
+const CODE = 37; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -15,6 +15,9 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v2.0.1', d: '2026.12.23', items: [
+    "📝 웹에서 '다음부터 묻지 않기' 설정이 다른 앱에까지 적용되던 문제를 고쳤어요",
+  ] },
   { v: 'v2.0.0', d: '2026.12.21', items: [
     "☀️ 화면이 어둡게 보이던 문제를 고쳤어요 — 업데이트하면 한 번 '밝게'로 맞춰요 (어둡게 쓰려면 정보 창 '화면'에서 다시 골라 주세요)",
     "🔢 버전 표시를 새 방식(2.0.0)으로 바꿨어요",
@@ -2097,7 +2100,7 @@ function showLeaveNote() {
   var n = document.createElement('div'); n.className = 'leave-note'; n.setAttribute('role', 'status');
   var t = document.createElement('span'); t.textContent = '닫으면서 저장했어요'; n.appendChild(t);
   var b = document.createElement('button'); b.type = 'button'; b.textContent = '다시 묻기';
-  b.onclick = function () { try { localStorage.removeItem('leave-auto-save'); } catch (e) { /* 무시 */ } t.textContent = '다음부터 다시 물어볼게요'; b.remove(); setTimeout(function () { n.remove(); }, 1800); };
+  b.onclick = function () { try { localStorage.removeItem('leave-auto-save:ganeum'); } catch (e) { /* 무시 */ } t.textContent = '다음부터 다시 물어볼게요'; b.remove(); setTimeout(function () { n.remove(); }, 1800); };
   n.appendChild(b); document.body.appendChild(n);
   setTimeout(function () { if (n.parentNode) n.remove(); }, 5000);
 }
@@ -2112,7 +2115,7 @@ function askLeave(box, doClose) {
   var marked = cands.filter(function (b) { return b.hasAttribute('data-save'); }); if (marked.length === 1) cands = marked;
   var save = cands.length === 1 ? cands[0] : null; // 큰 저장 버튼이 딱 하나일 때만 (헷갈리면 묻지 않고 닫아요)
   if (!save) { doClose(); return; } // 저장 버튼이 없는 창(설정 등)은 바로 저장되니 묻지 않아요
-  var auto = false; try { auto = localStorage.getItem('leave-auto-save') === '1'; } catch (e) { /* 무시 */ }
+  var auto = false; try { auto = localStorage.getItem('leave-auto-save:ganeum') === '1'; } catch (e) { /* 무시 */ }
   if (auto) { save.click(); leaveNote(box); return; } // '다음부터 묻지 않고 저장'을 고른 경우
   var w = document.createElement('div'); w.className = 'leave-ask'; w.setAttribute('role', 'alertdialog');
   var p = document.createElement('p'); p.textContent = '적은 내용이 있어요. 저장할까요?'; w.appendChild(p);
@@ -2122,7 +2125,7 @@ function askLeave(box, doClose) {
   add('저장 안 함', 'la-drop', doClose);
   add('저장', 'la-save', function () { save.click(); });
   var never = document.createElement('button'); never.type = 'button'; never.className = 'la-never'; never.textContent = '다음부터 묻지 않고 바로 저장';
-  never.onclick = function (e) { e.stopPropagation(); try { localStorage.setItem('leave-auto-save', '1'); } catch (er) { /* 무시 */ } w.remove(); save.click(); leaveNote(box); };
+  never.onclick = function (e) { e.stopPropagation(); try { localStorage.setItem('leave-auto-save:ganeum', '1'); } catch (er) { /* 무시 */ } w.remove(); save.click(); leaveNote(box); };
   w.appendChild(never);
   box.appendChild(w);
   try { w.scrollIntoView({ block: 'end' }); row.lastChild.focus({ preventScroll: true }); } catch (e) { /* 무시 */ }
