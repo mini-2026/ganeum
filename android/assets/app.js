@@ -6,8 +6,8 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '2.0.2';
-const CODE = 38; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
+const BUILD = '2.0.3';
+const CODE = 39; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -15,6 +15,10 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v2.0.3', d: '2026.12.23', items: [
+    "🔧 정보 창을 열면 백업 알림 줄이 위에 겹쳐 보이던 것을 고쳤어요",
+    "📱 정보 창 '화면 색'에서 '어둡게'가 아랫줄로 떨어지던 것을 고치고, 버튼 크기를 다른 앱과 같게 맞췄어요",
+  ] },
   { v: 'v2.0.2', d: '2026.12.23', items: [
     "✈️ 환율 탭에 여행 예산이 생겼어요. 총예산과 마지막 날을 넣으면 쓸 때마다 빼서 남은 돈과 하루에 쓸 수 있는 돈을 보여 드려요",
     "💾 백업한 지 오래되면 화면 위에 한 줄로 알려 드리고, 정보 창에서 마지막 백업 날짜를 볼 수 있어요",
@@ -1738,6 +1742,7 @@ window.onBackKey = () => {
 window.onSharedText = t => { if (decPreset(String(t || ''))) sheetImport(String(t)); else toast('가늠 계산식 링크가 아니에요'); };
 /* 버전 정보 창: 다른 앱들과 같은 순서 (상태·새 버전 확인 → 백업 → 화면 → 업데이트 내용 → 개인정보) */
 function sheetVersion() {
+  bakClose(); // 정보 창을 열면 백업 알림 줄을 먼저 닫는다 (겹쳐 보임, 12/23)
   openSheet(`<div class="vsheet ai-sheet"><div class="grab"></div>
     <div class="shead"><h2 class="ai-h">${APP.name}<span class="vtag ai-v${hasNew() ? ' up' : ''}">${APP.label}</span></h2>${CLOSE}</div>
     <div class="ai-card"><p class="hint ai-st" id="updMsg" role="status"></p>
