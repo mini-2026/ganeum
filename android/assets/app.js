@@ -6,8 +6,8 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '2.0.3';
-const CODE = 39; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
+const BUILD = '2.0.4';
+const CODE = 40; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -15,6 +15,9 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v2.0.4', d: '2026.12.23', items: [
+    "🔠 글자 크기를 '크게'·'아주 크게'로 해도 왼쪽 아래 버전 표시는 그대로예요",
+  ] },
   { v: 'v2.0.3', d: '2026.12.23', items: [
     "🔧 정보 창을 열면 백업 알림 줄이 위에 겹쳐 보이던 것을 고쳤어요",
     "📱 정보 창 '화면 색'에서 '어둡게'가 아랫줄로 떨어지던 것을 고치고, 버튼 크기를 다른 앱과 같게 맞췄어요",
@@ -1775,6 +1778,7 @@ function viewApply() {
   const r = document.documentElement;
   if (VIEW.theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', VIEW.theme);
   document.body.style.zoom = VIEW.size === 1 ? '' : String(VIEW.size);
+  r.style.setProperty('--vz', VIEW.size === 1 ? '1' : String(1 / VIEW.size)); // 버전 알약은 글자 크기를 키워도 그대로
   r.setAttribute('data-size', String(VIEW.size));
 }
 function viewHTML() {
