@@ -102,6 +102,8 @@ input{font:inherit;color:inherit;margin:0}
 /* 탭 바 — 좌측 하단 버전 */
 .tabs{display:grid;grid-template-columns:48px repeat(3,minmax(0,1fr)) 48px;height:58px;border-top:1px solid var(--line);background:var(--paper)}
 .ver{align-self:end;justify-self:start;min-width:48px;height:52px;display:flex;align-items:flex-end;padding:0 4px 9px 0;font-family:var(--num);font-size:14px;font-weight:600;letter-spacing:.02em;color:var(--ink-3)}
+/* 글자 크기를 키워도 버전 표시는 그대로 (바깥 zoom을 되돌림) */
+.ver{zoom:var(--vz,1)}
 .ver span{padding:1px 5px;border-radius:999px}
 
 .vtag.up{background:#F5B400!important;color:#1F2430!important}.upv{color:var(--gold)}
