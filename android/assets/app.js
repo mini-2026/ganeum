@@ -6,8 +6,8 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '2.0.4';
-const CODE = 40; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
+const BUILD = '2.0.5';
+const CODE = 41; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -15,6 +15,9 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v2.0.5', d: '2026.12.24', items: [
+    "📖 정보 창의 지난 업데이트 내용을 접어 뒀어요 — '지난 업데이트 보기'를 누르면 펼쳐져요",
+  ] },
   { v: 'v2.0.4', d: '2026.12.23', items: [
     "🔠 글자 크기를 '크게'·'아주 크게'로 해도 왼쪽 아래 버전 표시는 그대로예요",
   ] },
@@ -150,6 +153,10 @@ const NOTES = [
   { v: 'v1.2', d: '2026.11.01', items: ['식 속 숫자를 눌러 그 숫자만 고치기, 결과 위 식을 눌러 다시 고치기', '괄호 ( ) 키', '계산식 묶음 5가지: 여행·쇼핑·부동산·금융·직장인', '계산식 공유: 카톡으로 보내면 받은 사람이 눌러서 바로 넣기'] },
   { v: 'v1.0', d: '2026.10.31', items: ['계산기, 환율, 자주 쓰는 계산식', '같은 계산을 3번 하면 자주 쓰는 계산으로 자동 추천', '환율 자동 업데이트, 인터넷이 없으면 저장된 환율로 계산'] }
 ];
+
+/* 업데이트 내용: 최근 3개만 펼치고 나머지는 '지난 업데이트 보기'로 접어 둬요 (개인정보가 너무 멀어지지 않게) */
+const noteLis = () => NOTES.map(n => `<li><b>${esc(n.v)}</b><span>${esc(n.d)}</span><ul>${n.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul></li>`);
+const noteOlds = () => { const o = noteLis().slice(3); return o.length ? `<details class="olds"><summary>지난 업데이트 보기 (${o.length}개)</summary><ul class="notes">${o.join('')}</ul></details>` : ''; };
 try { const v = NATIVE && NATIVE.version(); if (v && /^\d+(\.\d+)*$/.test(v)) APP.version = v; } catch (e) { /* 웹 */ }
 if (!APP.version) APP.version = /^\d+(\.\d+)*$/.test(BUILD) ? BUILD : NOTES[0].v.replace(/^v/, '');
 APP.label = 'v' + APP.version;
@@ -1755,7 +1762,7 @@ function sheetVersion() {
     <div class="ai-card"><p class="lbl ai-t">화면</p>
     <div class="vset" id="vset">${viewHTML()}</div></div>
     <div class="ai-card"><p class="lbl ai-t">업데이트 내용</p>
-    <ul class="notes">${NOTES.map(n => `<li><b>${esc(n.v)}</b><span>${esc(n.d)}</span><ul>${n.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul></li>`).join('')}</ul></div>
+    <ul class="notes">${noteLis().slice(0, 3).join('')}</ul>${noteOlds()}</div>
     <div class="ai-card"><p class="lbl ai-t">개인정보</p>
     <p class="hint">계산 기록과 계산식은 ${NATIVE ? '이 폰' : '이 브라우저'}에만 저장돼요. 백업 파일은 내가 고른 곳에만 저장되고 인터넷으로 보내지 않아요. 인터넷은 환율을 받고 새 버전을 확인하고 받을 때만 쓰고, 내 정보는 보내지 않아요.</p></div></div>`, sh => {
     bkMount(sh); viewMount(sh); updPaint();

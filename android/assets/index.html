@@ -233,6 +233,10 @@ input{font:inherit;color:inherit;margin:0}
 .curitem[aria-pressed="true"] .ck{background:var(--jade);border-color:var(--jade);color:var(--on-jade)}
 .curitem .ck svg{width:15px;height:15px}
 .notes{margin:4px 0 0;padding:0;list-style:none}
+/* 지난 업데이트 접기 (모든 앱 같은 모양) */
+details.olds>summary{list-style:none;display:flex;align-items:center;min-height:48px;cursor:pointer;color:var(--ink-2,#5B6472);font-weight:600}
+details.olds>summary::-webkit-details-marker{display:none}
+details.olds>summary::after{content:"▾";margin-left:6px}details.olds[open]>summary::after{content:"▴"}
 .notes>li{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.55}
 .notes b{font-family:var(--num)}
 .notes span{margin-left:6px;font-size:14px;color:var(--ink-3)}
