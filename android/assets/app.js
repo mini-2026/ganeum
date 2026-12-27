@@ -6,8 +6,8 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '2.0.6';
-const CODE = 42; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
+const BUILD = '2.0.7';
+const CODE = 43; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -15,6 +15,11 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v2.0.7', d: '2026.12.27', items: [
+    "🔠 글자 크기를 '아주 크게'로 하면 정보 창 '화면' 칸의 버튼이 잘리던 문제를 고쳤어요",
+    "💾 정보 창을 보는 중에 백업 알림이 위에 겹쳐 뜨지 않아요",
+    "🌱 처음 설치했을 때는 백업 알림이 뜨지 않아요. 내가 만든 계산식이나 기록이 쌓인 뒤에 알려 드려요",
+  ] },
   { v: 'v2.0.6', d: '2026.12.27', items: [
     "🏷️ 왼쪽 아래 버전 표시를 작고 깔끔하게 바꿨어요. 앞 두 자리만 보이고, 누르면 전체 번호와 업데이트 내용이 나와요",
     "🟡 새 버전이 나오면 버전 글씨가 노랗고 굵게 바뀌어요",
@@ -1845,15 +1850,15 @@ function keepPw(pw) { const i = $('#bkPw', el.sheet); if (i) { i.value = pw; try
     var d = bakDays();
     return '<p class="hint">' + (d < 0 ? '아직 백업한 적이 없어요' : '마지막 백업: ' + (d === 0 ? '오늘' : d + '일 전')) + '</p>';
   }
-  function bakHasData() {
-    var n = 0;
-    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('bak:') !== 0) n += (localStorage.getItem(k) || '').length; } } catch (e) { return false; }
-    return n > 1500;
+  function bakHasData() { // 내가 만든 기록이 있을 때만 (기본 계산식·환율만으로는 알리지 않는다)
+    var ids = BUILTIN.map(function (b) { return b.id; });
+    return S.hist.length > 9 || S.budget.spent.length > 0 || S.presets.some(function (p) { return ids.indexOf(p.id) < 0; });
   }
   var bakHost = null;
   function bakClose() { if (bakHost) { try { bakHost.remove(); } catch (e) { /* 무시 */ } bakHost = null; } }
   function bakShow() {
     if (bakHost || !document.body) return;
+    if (sheetOpen) { setTimeout(bakShow, 4000); return; } // 정보 창이 열려 있으면 닫은 뒤에 보여 준다 (겹쳐 보임, 12/27)
     var d = bakDays();
     if (d >= 0 && d < BAK_OLD) return;
     if (Date.now() - bakNum(BAK_ID + ':snz') < BAK_HUSH * 864e5) return;
