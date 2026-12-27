@@ -6,8 +6,8 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '2.0.8';
-const CODE = 44; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
+const BUILD = '2.0.9';
+const CODE = 45; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -15,6 +15,9 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v2.0.9', d: '2026.12.27', items: [
+    "📱 화면이 꺼진 사이 휴대폰이 앱을 정리해도 앱이 꺼지지 않고 다시 열려요",
+  ] },
   { v: 'v2.0.8', d: '2026.12.27', items: [
     "🔠 글자 크기를 '아주 크게'로 하면 계산 결과가 숫자판과 겹쳐 보이던 문제를 고쳤어요",
     "🔘 백업을 불러올 때 확인 창의 노란 버튼을 안전한 '돌아가기'로 바꿨어요. 기록이 바뀌는 '불러오기'는 빨간 글씨예요",
