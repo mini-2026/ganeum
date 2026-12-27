@@ -6,8 +6,8 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '2.0.7';
-const CODE = 43; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
+const BUILD = '2.0.8';
+const CODE = 44; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -15,6 +15,11 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v2.0.8', d: '2026.12.27', items: [
+    "🔠 글자 크기를 '아주 크게'로 하면 계산 결과가 숫자판과 겹쳐 보이던 문제를 고쳤어요",
+    "🔘 백업을 불러올 때 확인 창의 노란 버튼을 안전한 '돌아가기'로 바꿨어요. 기록이 바뀌는 '불러오기'는 빨간 글씨예요",
+    "🔍 아이폰에서 입력칸을 누르면 화면이 확대되던 문제를 고쳤어요",
+  ] },
   { v: 'v2.0.7', d: '2026.12.27', items: [
     "🔠 글자 크기를 '아주 크게'로 하면 정보 창 '화면' 칸의 버튼이 잘리던 문제를 고쳤어요",
     "💾 정보 창을 보는 중에 백업 알림이 위에 겹쳐 뜨지 않아요",
@@ -1894,11 +1899,11 @@ function bkHTML() {
     let cnt = '';
     try { const m = JSON.parse(p.ls[STORE]); cnt = ` · 계산 기록 ${Array.isArray(m.hist) ? m.hist.length : 0}개 · 계산식 ${Array.isArray(m.presets) ? m.presets.length : 0}개`; } catch (e) { /* 무시 */ }
     h = `<p class="hint">${esc((d && !isNaN(d) ? `${d.getMonth() + 1}월 ${d.getDate()}일 ` : '') + `백업 (v${p.version || '?'}${cnt})`)}을 불러오면 지금 기록과 계산식이 백업 내용으로 바뀌어요.</p>
-      <div class="row"><button class="btn main" type="button" data-bk="apply"${dis}>불러오기</button><button class="btn sec" type="button" data-bk="cancel">취소</button></div>`;
+      <div class="row"><button class="btn sec bad" type="button" data-bk="apply"${dis}>불러오기</button><button class="btn main" type="button" data-bk="cancel">돌아가기</button></div>`;
   } else if (BK.locked) {
     h = `<p class="hint">🔒 비밀번호가 걸린 백업이에요. 저장할 때 넣은 비밀번호를 넣어 주세요.</p>
       <input class="pw" id="bkUpw" type="password" autocomplete="off" maxlength="40" placeholder="백업 비밀번호" aria-label="백업 비밀번호">
-      <div class="row"><button class="btn main" type="button" data-bk="unlock"${dis}>열기</button><button class="btn sec" type="button" data-bk="cancel">취소</button></div>`;
+      <div class="row"><button class="btn main" type="button" data-bk="unlock"${dis}>열기</button><button class="btn sec" type="button" data-bk="cancel">돌아가기</button></div>`;
   } else {
     h = bakLine() + `<p class="hint">폰을 바꾸거나 앱을 지우기 전에 파일로 저장해 두면 좋아요. 파일은 내가 고른 곳에만 저장되고 인터넷으로 보내지 않아요.</p>
       ${LOCK.ok() ? `<input class="pw" id="bkPw" type="password" autocomplete="new-password" maxlength="40" placeholder="비밀번호 (선택, ${PW_MIN}글자 이상)" aria-label="백업 비밀번호 (선택, ${PW_MIN}글자 이상). 넣으면 이 비밀번호로 잠가요">` : ''}
