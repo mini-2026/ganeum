@@ -6,8 +6,8 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '2.0.5';
-const CODE = 41; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
+const BUILD = '2.0.6';
+const CODE = 42; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -15,6 +15,10 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v2.0.6', d: '2026.12.27', items: [
+    "🏷️ 왼쪽 아래 버전 표시를 작고 깔끔하게 바꿨어요. 앞 두 자리만 보이고, 누르면 전체 번호와 업데이트 내용이 나와요",
+    "🟡 새 버전이 나오면 버전 글씨가 노랗고 굵게 바뀌어요",
+  ] },
   { v: 'v2.0.5', d: '2026.12.24', items: [
     "📖 정보 창의 지난 업데이트 내용을 접어 뒀어요 — '지난 업데이트 보기'를 누르면 펼쳐져요",
   ] },
@@ -775,7 +779,7 @@ const el = {
   pad: $('#pad'), strip: $('#strip'), keys: $('#keys'), tabs: $('#tabs'), ver: $('#ver'),
   toast: $('#toast'), sheetWrap: $('#sheetWrap'), sheet: $('#sheet')
 };
-el.ver.innerHTML = '<span>' + esc(APP.label) + '</span>';
+el.ver.innerHTML = '<span>' + esc(APP.label.split('.').slice(0, 2).join('.')) + '</span>'; // 화면엔 앞 두 자리만, 전체 번호는 정보 창에
 
 /* ───── 환율 도우미 ───── */
 const curDec = c => (hasOwn(CUR, c) ? CUR[c][2] : 2);
