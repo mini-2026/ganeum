@@ -739,9 +739,7 @@ function load() {
       o.calc = { expr: s.calc.expr.slice(0, 120), done: !!s.calc.done, prev: pv && (typeof pv.e === 'string' || typeof pv.l === 'string') ? pv : null };
     }
     if (s.fx && Array.isArray(s.fx.list)) {
-      let list = s.fx.list.filter(c => hasOwn(CUR, c));
-      /* 예전 기본 목록을 그대로 쓰던 분은 새 기본 목록(원·달러·유로)으로 바꿔요 */
-      if (list.join() === 'KRW,USD,JPY,EUR,CNY') list = o.fx.list.slice();
+      const list = s.fx.list.filter(c => hasOwn(CUR, c));
       if (list.length) {
         o.fx.list = list;
         o.fx.active = list.includes(s.fx.active) ? s.fx.active : list[0];
@@ -760,8 +758,6 @@ function load() {
     if (typeof s.upd === 'number') o.upd = s.upd;
     /* 새로 생긴 기본 계산식(주유)은 기존 사용자에게 한 번만 넣어요. 지운 뒤엔 다시 넣지 않아요 */
     if (!(s.bi >= 2) && o.presets.length < PRESET_MAX) BUILTIN.forEach(b => { if (FUEL_IDS.includes(b.id) && !o.presets.find(p => p.id === b.id)) o.presets.push(clone(b)); });
-    if (o.calc.expr === '38700' && o.calc.prev && o.calc.prev.e === '12900*3') o.calc = { expr: '', done: false, prev: null };
-    if (o.fx.expr === '100' && o.fx.done && o.fx.active === 'USD') { o.fx.expr = ''; o.fx.done = false; }
   } catch (e) { return defaults(); }
   return o;
 }
@@ -823,7 +819,7 @@ function press(k) {
   if (k === '=') { if (isCalc) clearCur(); return equals(ed); }
   if (k === 'AC') { ed.expr = ''; ed.done = false; if (isCalc) { S.calc.prev = null; clearCur(); } return changed(); }
   if (mid) return pressMid(k);
-  if (k === 'BS') { ed.expr = ed.expr.slice(0, -1); ed.done = false; if (isCalc) S.calc.prev = null; return changed(); }
+  if (k === 'BS') { const dv = ed.done ? Math.abs(edValue(ed) || 0) : 0; ed.expr = dv && (dv >= 1e16 || dv < 1e-6) ? '' : ed.expr.slice(0, -1); ed.done = false; if (isCalc) S.calc.prev = null; return changed(); }
   const fresh = ed.done && (/^\d$/.test(k) || k === '00' || k === '.');
   const out = applyKey(fresh ? '' : ed.expr, k);
   if (out == null) return;
@@ -843,9 +839,11 @@ function pressMid(k) {
   } else {
     /* 고른 숫자는 숫자 키로 바꾸고, 기호 키면 그 숫자 뒤에 넣는다 */
     if (c.sel && !(/^\d$/.test(k) || k === '00' || k === '.')) { left = s.slice(0, b); right = s.slice(b); }
-    const out = applyKey(left, k);
+    const wasOp = /[+\-*/(]$/.test(left), out = applyKey(left, k);
     if (out == null) return;
     left = out;
+    /* 숫자 바로 뒤에 기호를 넣으면 원래 있던 기호와 겹치지 않게 바꿔 넣어요 (12−3 → 12+3) */
+    if (left && !wasOp && '+-*/'.includes(k)) right = right.replace(/^[+\-*/]/, '');
   }
   const ne = left + right;
   if (ne.length > 120) return toast('식이 너무 길어요');
@@ -939,6 +937,8 @@ function chipLabel(p, vals) {
   return p.name;
 }
 /* 원 단위 프리셋은 결과를 반올림 (dp = 소수 자릿수) */
+/* 주유 계산식의 단위와 연비 맞춤은 기본 식 그대로일 때만 */
+const askUnit = p => { const b = BUILTIN_ASK[p.id] && BUILTIN.find(q => q.id === p.id); return b && b.f === p.f ? BUILTIN_ASK[p.id] : ''; };
 const presetRound = (p, r) => (typeof p.dp === 'number' && isFinite(r) ? Math.round(r * Math.pow(10, p.dp)) / Math.pow(10, p.dp) : r);
 /* 기록에 남길 이름: 직접 만든 프리셋은 미리 채운 값도 같이 (예: 택배비 포함 · 배송비 3,000) */
 function recLabel(p, vals) {
@@ -964,7 +964,7 @@ function chipTap(btn) {
   if (!p) return;
   const info = presetInfo(p);
   if (info.err) return sheetPresetEdit(p);
-  if (BUILTIN_ASK[p.id]) return sheetPresetCalc(p, x);
+  if (askUnit(p)) return sheetPresetCalc(p, x);
   const vals = Object.assign({}, p.vals);
   /* 나머지 값이 다 채워져 있으면 창 없이 바로 계산 (값은 알림의 '값 바꾸기'로 고침) */
   if (info.secondary.some(v => typeof vals[v] !== 'number')) return sheetPresetCalc(p, x);
@@ -1159,7 +1159,7 @@ function bgDaysLeft() {
   if (!b.until) return 0;
   const end = new Date(b.until + 'T23:59:59'), now = new Date();
   if (isNaN(end)) return 0;
-  return Math.max(1, Math.ceil((end - now) / 864e5));
+  return end < now ? -1 : Math.max(1, Math.ceil((end - now) / 864e5));
 }
 function bgHTML() {
   const b = S.budget, unit = b.cur === 'KRW' ? '원' : ' ' + b.cur;
@@ -1169,13 +1169,13 @@ function bgHTML() {
       `<button class="addcur" type="button" data-act="bgOn">${ICON.plus}예산 정하기</button></div>`;
   }
   const used = bgSpent(), left = b.total - used, days = bgDaysLeft();
-  const perDay = days && left > 0 ? left / days : 0;
+  const perDay = days > 0 && left > 0 ? left / days : 0;
   const over = left < 0;
   return `<div class="bg${over ? ' over' : ''}"><p class="sect" style="margin:6px 0 2px">여행 예산` +
     `<button class="hclear" type="button" data-act="bgEdit">고치기</button></p>` +
     `<p class="bgleft">${over ? '예산보다 ' : '남은 돈 '}<b>${esc(money(Math.abs(left), b.cur))}${esc(unit)}</b>${over ? ' 더 썼어요' : ''}</p>` +
     `<p class="hint" style="margin:2px 0 8px">예산 ${esc(money(b.total, b.cur))}${esc(unit)} · 쓴 돈 ${esc(money(used, b.cur))}${esc(unit)}` +
-    (days ? ` · ${days}일 남음${perDay ? ` · 하루 ${esc(money(perDay, b.cur))}${esc(unit)}` : ''}` : '') + `</p>` +
+    (days < 0 ? ' · 여행이 끝났어요' : days ? ` · ${days}일 남음${perDay ? ` · 하루 ${esc(money(perDay, b.cur))}${esc(unit)}` : ''}` : '') + `</p>` +
     `<div class="row"><button class="btn sec" type="button" data-act="bgAdd">지금 금액 빼기</button>` +
     (b.spent.length ? `<button class="btn sec" type="button" data-act="bgUndo">마지막 지출 되돌리기</button>` : '') + `</div></div>`;
 }
@@ -1185,11 +1185,11 @@ function sheetBudget() {
   openSheet(`<div class="grab"></div>
     <div class="shead"><h2>여행 예산</h2>${CLOSE}</div>
     <p class="hint">총예산과 여행 마지막 날을 넣으면, 쓸 때마다 빼서 남은 돈과 하루에 쓸 수 있는 돈을 보여 드려요.</p>
-    <label class="bgf"><span>총예산</span><input class="pw" id="bgTotal" type="text" inputmode="decimal" maxlength="15" value="${b.total ? esc(String(b.total)) : ''}" placeholder="예: 1500" aria-label="총예산"></label>
-    <label class="bgf"><span>통화</span><select class="pw" id="bgCur" aria-label="예산 통화">${S.fx.list.map(c => `<option value="${c}"${c === b.cur ? ' selected' : ''}>${esc(CUR[c][0])} (${c === 'KRW' ? '원' : c})</option>`).join('')}</select></label>
-    <label class="bgf"><span>마지막 날</span><input class="pw" id="bgUntil" type="date" value="${esc(b.until)}" min="${bgToday()}" aria-label="여행 마지막 날"></label>
+    <label class="bgf"><span>총예산</span><input class="inp txt" id="bgTotal" type="text" inputmode="decimal" maxlength="15" value="${b.total ? esc(String(b.total)) : ''}" placeholder="예: 1500" aria-label="총예산"></label>
+    <label class="bgf"><span>통화</span><select class="inp txt" id="bgCur" aria-label="예산 통화">${(b.on && !S.fx.list.includes(b.cur) ? [b.cur].concat(S.fx.list) : S.fx.list).map(c => `<option value="${c}"${c === b.cur ? ' selected' : ''}>${esc(CUR[c][0])} (${c === 'KRW' ? '원' : c})</option>`).join('')}</select></label>
+    <label class="bgf"><span>마지막 날</span><input class="inp txt" id="bgUntil" type="date" value="${esc(b.until)}" min="${bgToday()}" aria-label="여행 마지막 날"></label>
     <p class="hint" id="bgErr" role="status"></p>
-    <div class="row"><button class="btn" type="button" data-act="bgSave">저장</button>${b.on ? `<button class="btn sec" type="button" data-act="bgOff">예산 그만 쓰기</button>` : ''}</div>`, sh => {
+    <div class="row"><button class="btn pri" type="button" data-save data-act="bgSave">저장</button>${b.on ? `<button class="btn sec" type="button" data-act="bgOff">예산 그만 쓰기</button>` : ''}</div>`, sh => {
     const sv = $('[data-act="bgSave"]', sh); if (sv) sv.addEventListener('click', bgSave);
     const off = $('[data-act="bgOff"]', sh);
     if (off) off.addEventListener('click', () => {
@@ -1219,7 +1219,8 @@ function bgAddCurrent() {
   if (v == null || !isFinite(v) || v <= 0) return toast('먼저 금액을 넣어 주세요');
   const b = S.budget;
   b.spent.unshift({ a: v, c: fx.active, t: Date.now() });
-  if (b.spent.length > BG_MAX) b.spent.length = BG_MAX;
+  /* 너무 많으면 가장 오래된 두 개를 하나로 합쳐요 (쓴 돈 합계는 그대로) */
+  while (b.spent.length > BG_MAX) { const o = b.spent.pop(), n = b.spent[b.spent.length - 1]; b.spent[b.spent.length - 1] = { a: n.a + conv(o.a, o.c, n.c), c: n.c, t: n.t }; }
   changed();
   toast(`${money(v, fx.active)}${fx.active === 'KRW' ? '원' : ' ' + fx.active}을 뺐어요`, ['되돌리기', () => { b.spent.shift(); changed(); }]);
 }
@@ -1334,7 +1335,7 @@ function sheetPresetCalc(p, x0) {
   const xv = x0 != null ? x0 : edValue(target);
   const vals = Object.assign({}, p.vals);
   if (info.primary && xv != null) vals[info.primary] = xv;
-  const fields = info.vars.map((v, i) => `<div class="field"><label for="pv${i}">${esc(varLabel(v))}${i === 0 && xv != null ? `<small>${S.tab === 'fx' ? '환율 화면 값' : '계산기 값'}</small>` : ''}</label><input class="inp" id="pv${i}" data-var="${esc(v)}" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${typeof vals[v] === 'number' ? esc(String(vals[v])) : ''}"></div>`).join('');
+  const fields = info.vars.map((v, i) => `<div class="field"><label for="pv${i}">${esc(varLabel(v))}${i === 0 && xv != null ? `<small>${S.tab === 'fx' ? '환율 화면 값' : '계산기 값'}</small>` : ''}</label><input class="inp" data-nosave id="pv${i}" data-var="${esc(v)}" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${typeof vals[v] === 'number' ? esc(String(vals[v])) : ''}"></div>`).join('');
   openSheet(`<div class="grab"></div>
     <div class="shead"><div><h2>${esc(p.name)}</h2>${p.note ? `<p class="hint">${esc(p.note)}</p>` : ''}</div>${CLOSE}</div>
     <p class="pform">${esc(prettyFormula(p.f))}</p>
@@ -1352,7 +1353,7 @@ function sheetPresetCalc(p, x0) {
         try { cur[inp.dataset.var] = calc(raw); } catch (e) { bad = bad || `${name}: ${e.message}`; }
       });
       if (!bad) { try { result = presetRound(p, calc(p.f, cur)); } catch (e) { bad = e.message; } }
-      if (bad) { result = null; out.textContent = bad; out.className = 'bad'; } else { out.textContent = fmt(result) + (BUILTIN_ASK[p.id] ? ' ' + BUILTIN_ASK[p.id] : ''); out.className = ''; }
+      if (bad) { result = null; out.textContent = bad; out.className = 'bad'; } else { out.textContent = fmt(result) + (askUnit(p) ? ' ' + askUnit(p) : ''); out.className = ''; }
     };
     inputs.forEach(i => i.addEventListener('input', upd));
     upd();
@@ -1361,8 +1362,8 @@ function sheetPresetCalc(p, x0) {
       /* 미리 채워 둔 값(할인율·인원·배송비 등)만 이번 값으로 기억. 계산기 숫자나 매번 넣는 값은 기억하지 않아요 */
       info.secondary.forEach(v => { if (p.vals && typeof p.vals[v] === 'number') p.vals[v] = cur[v]; });
       /* 주유 계산끼리 기름값을 맞추고, 계기판으로 구한 연비는 다른 주유 계산에 넣어요 */
-      if (BUILTIN_ASK[p.id]) S.presets.forEach(q => {
-        if (q === p || !BUILTIN_ASK[q.id] || !q.vals) return;
+      if (askUnit(p)) S.presets.forEach(q => {
+        if (q === p || !askUnit(q) || !q.vals) return;
         if (cur['기름값'] > 0 && typeof q.vals['기름값'] === 'number') q.vals['기름값'] = cur['기름값'];
         if (p.id === 'b-eff' && result > 0 && result < 60 && typeof q.vals['연비'] === 'number') q.vals['연비'] = result;
       });
@@ -1453,7 +1454,7 @@ function sheetPresetEdit(p, seed) {
       const name = (nIn.value.trim() || prettyFormula(f)).slice(0, 24);
       if (!p && !presetRoom()) return;
       if (p) {
-        if (p.f !== f) { delete p.chip; delete p.order; delete p.note; }
+        if (p.f !== f) { delete p.chip; delete p.order; delete p.note; delete p.dp; }
         p.f = f; p.name = name; p.vals = vals;
       } else S.presets.push({ id: 'u' + Date.now().toString(36), name, f, vals, pin: true });
       closeSheet();
@@ -1470,7 +1471,7 @@ function sheetPresetEdit(p, seed) {
         if (i >= 0) S.presets.splice(i, 1);
         closeSheet();
         changed();
-        toast('지웠어요');
+        toast('지웠어요', i >= 0 ? ['되돌리기', () => { S.presets.splice(i, 0, p); changed(); }] : null);
       });
     }
     upd();
@@ -1872,8 +1873,8 @@ function keepPw(pw) { const i = $('#bkPw', el.sheet); if (i) { i.value = pw; try
     if (Date.now() - bakNum(BAK_ID + ':snz') < BAK_HUSH * 864e5) return;
     if (!bakHasData()) return;
     bakHost = document.createElement('div');
-    bakHost.style.cssText = 'position:fixed;left:0;right:0;top:calc(8px + env(safe-area-inset-top,0px));z-index:2147482000;pointer-events:none';
-    document.body.appendChild(bakHost);
+    bakHost.style.cssText = 'flex:none;padding:calc(8px + env(safe-area-inset-top,0px)) 0 4px'; // 버튼을 덮지 않게 자리를 차지하는 줄로
+    $('#app').prepend(bakHost);
     var sr = bakHost.attachShadow ? bakHost.attachShadow({ mode: 'open' }) : bakHost;
     sr.innerHTML = '<style>:host{all:initial}' +
       '.b{font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;display:flex;align-items:center;gap:10px;' +
@@ -1891,7 +1892,8 @@ function keepPw(pw) { const i = $('#bkPw', el.sheet); if (i) { i.value = pw; try
     sr.addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('[data-b]') : null; if (!t) return;
       if (t.getAttribute('data-b') === 'later') { bakStamp(BAK_ID + ':snz'); bakClose(); return; }
-      bakClose(); try { open(); } catch (er) { /* 무시 */ }
+      sheetVersion(); // 그냥 open()은 브라우저 새 창이 열려요
+      const bx = $('#bkBox', el.sheet); if (bx) bx.parentNode.scrollIntoView({ block: 'start' });
     });
   }
   setTimeout(function () { try { bakShow(); } catch (e) { /* 무시 */ } }, 2500);
@@ -2035,7 +2037,7 @@ function sheetHistFind() {
       const v = q.value, list = [];
       for (let i = S.hist.length - 1; i >= 0 && list.length < 100; i--) if (qMatch(v, histText(S.hist[i]))) list.push(i);
       const day = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
-      box.innerHTML = list.length ? list.map(i => { const h = S.hist[i]; return `<button class="hl" type="button" data-hi2="${i}">${h.e ? prettyExpr(h.e, true) : esc((h.x != null ? fmt(h.x) + ' → ' : '') + h.l)} <b>= ${esc(h.xs ? groupNum(h.xs.replace(/^-/, '')) : fmt(h.r))}</b><small>${day(h.t)}</small></button>`; }).join('')
+      box.innerHTML = list.length ? list.map(i => { const h = S.hist[i]; return `<button class="hl" type="button" data-hi2="${i}">${h.e ? prettyExpr(h.e, true) : esc((h.x != null ? fmt(h.x) + ' → ' : '') + h.l)} <b>= ${esc(h.xs ? (h.xs[0] === '-' ? '−' : '') + groupNum(h.xs.replace(/^-/, '')) : fmt(h.r))}</b><small>${day(h.t)}</small></button>`; }).join('')
         : `<p class="qnone">${S.hist.length ? '맞는 기록이 없어요. 다른 단어로 찾아 주세요.' : '아직 계산 기록이 없어요.'}</p>`;
     };
     q.addEventListener('input', draw);
@@ -2106,7 +2108,7 @@ async function refreshRates(manual) {
     try {
       const d = src.read(await fetchJSON(src.url, 7000));
       if (d && d.r && d.r.KRW > 0 && d.r.EUR > 0) {
-        const r = {};
+        const r = Object.assign({}, S.rates.r);
         Object.keys(d.r).forEach(k => { const v = +d.r[k]; if (hasOwn(CUR, k) && v > 0 && isFinite(v)) r[k] = v; });
         r.USD = 1;
         S.rates = { r, at: d.at || Date.now(), src: src.id, got: Date.now() };
@@ -2263,7 +2265,7 @@ el.plist.addEventListener('click', e => {
   else if (act === 'pack') { const k = PACKS.find(x => x.id === b.dataset.pk); if (k) sheetPack(k); }
   else if (act === 'import') sheetImport('');
   else if (act === 'keep') keepLearned(b.dataset.k);
-  else if (act === 'hide') { const L = S.learned[b.dataset.k]; if (L) { L.hide = true; changed(); toast('숨겼어요'); } }
+  else if (act === 'hide') { const L = S.learned[b.dataset.k]; if (L) { L.hide = true; changed(); toast('숨겼어요', ['되돌리기', () => { delete L.hide; changed(); }]); } }
   else if (act === 'restore') { BUILTIN.forEach(bp => { if (!S.presets.find(q => q.id === bp.id)) S.presets.push(clone(bp)); }); changed(); toast('기본 계산식을 다시 넣었어요'); }
 });
 // 적은 내용이 있을 때 × 나 뒤로 가기로 닫으면 저장할지 묻기 (모든 앱 같은 방식)
@@ -2282,19 +2284,19 @@ function showLeaveNote() {
   n.appendChild(b); document.body.appendChild(n);
   setTimeout(function () { if (n.parentNode) n.remove(); }, 5000);
 }
-function askLeave(box, doClose) {
+function askLeave(box, doClose, again) {
   if (!box) { doClose(); return; }
   var old = box.querySelector('.leave-ask'); if (old) { old.remove(); return; }
   var cands = [];
   Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) {
     var t = (b.textContent || '').replace(/\s+/g, ' ').trim();
-    if (!b.disabled && b.offsetWidth >= box.offsetWidth * 0.4 && (b.hasAttribute('data-save') || (t.length <= 14 && /(저장|등록|추가|넣기|만들기|고치기)/.test(t)))) cands.push(b); // 아래쪽 큰 저장 버튼 ('번역해서 넣기'처럼 앞에 말이 붙어도 찾아요)
+    if (!b.disabled && (b.hasAttribute('data-save') || (b.offsetWidth >= box.offsetWidth * 0.4 && t.length <= 14 && /(저장|등록|추가|넣기|만들기|고치기)/.test(t)))) cands.push(b); // 아래쪽 큰 저장 버튼 ('번역해서 넣기'처럼 앞에 말이 붙어도 찾아요)
   });
   var marked = cands.filter(function (b) { return b.hasAttribute('data-save'); }); if (marked.length === 1) cands = marked;
   var save = cands.length === 1 ? cands[0] : null; // 큰 저장 버튼이 딱 하나일 때만 (헷갈리면 묻지 않고 닫아요)
   if (!save) { doClose(); return; } // 저장 버튼이 없는 창(설정 등)은 바로 저장되니 묻지 않아요
   var auto = false; try { auto = localStorage.getItem('leave-auto-save:ganeum') === '1'; } catch (e) { /* 무시 */ }
-  if (auto) { save.click(); leaveNote(box); return; } // '다음부터 묻지 않고 저장'을 고른 경우
+  if (auto && !again) { save.click(); leaveNote(box); setTimeout(function () { if (sheetOpen && sheetDirty && box.isConnected) askLeave(box, doClose, true); }, 260); return; } // '다음부터 묻지 않고 저장'을 고른 경우. 저장이 안 되면 다시 물어봐요
   var w = document.createElement('div'); w.className = 'leave-ask'; w.setAttribute('role', 'alertdialog');
   var p = document.createElement('p'); p.textContent = '적은 내용이 있어요. 저장할까요?'; w.appendChild(p);
   var row = document.createElement('div'); row.className = 'leave-row'; w.appendChild(row);
@@ -2309,10 +2311,10 @@ function askLeave(box, doClose) {
   try { w.scrollIntoView({ block: 'end' }); row.lastChild.focus({ preventScroll: true }); } catch (e) { /* 무시 */ }
 }
 function leaveCheck() { if (!sheetOpen || !sheetDirty) return false; askLeave(el.sheet.firstElementChild || el.sheet, closeSheet); return true; }
-el.sheetWrap.addEventListener('input', e => { if (typedIn(e.target)) sheetDirty = true; });
+el.sheetWrap.addEventListener('input', e => { if (typedIn(e.target) && !e.target.closest('[data-nosave], #bkBox')) sheetDirty = true; });
 el.sheetWrap.addEventListener('click', e => { const c = e.target.closest('[data-act="close"]'); if (!c) return; if (sheetDirty && !c.classList.contains('scrim') && leaveCheck()) return; if (sheetDirty && c.classList.contains('scrim')) { toast('입력한 내용이 있어요. 닫으려면 × 버튼을 눌러 주세요'); return; } closeSheet(); });
 document.addEventListener('keydown', e => {
-  if (sheetOpen) { if (e.key === 'Escape') closeSheet(); return; }
+  if (sheetOpen) { if (e.key === 'Escape' && !leaveCheck()) closeSheet(); return; }
   const tg = e.target;
   if (tg && tg.closest && tg.closest('input, textarea')) return;
   if (e.metaKey || e.ctrlKey || e.altKey || S.tab === 'preset') return;
