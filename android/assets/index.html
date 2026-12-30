@@ -159,13 +159,13 @@ input{font:inherit;color:inherit;margin:0}
 .fxfoot{display:flex;flex-direction:column;gap:6px;padding:6px 10px 14px}
 .bg{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 4px}
 .bg.over{border-color:#d9534f}
-.bgleft{margin:0;font-size:15px;color:var(--ink2)}
+.bgleft{margin:0;font-size:15px;color:var(--ink-2)}
 .bgleft b{font-size:22px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
 .bg.over .bgleft b{color:#d9534f}
 .bg .row{gap:8px}
 .bgf{display:flex;align-items:center;gap:10px;margin:8px 0}
-.bgf>span{flex:0 0 70px;font-size:14px;color:var(--ink2)}
-.bgf>.pw{flex:1;min-width:0;min-height:48px}
+.bgf>span{flex:0 0 70px;font-size:14px;color:var(--ink-2)}
+.bgf>.inp{flex:1;min-width:0;min-height:48px}
 .addcur{align-self:flex-start;min-height:48px;display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--jade)}
 .addcur svg{width:18px;height:18px}
 .credit{margin:0;font-size:14px;line-height:1.55;color:var(--ink-3);word-break:keep-all}
@@ -278,7 +278,7 @@ details.olds>summary::after{content:"▾";margin-left:6px}details.olds[open]>sum
 .toast{position:absolute;top:10px;left:50%;z-index:40;display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 32px);padding:10px 14px;border-radius:14px;background:var(--toast-bg);color:var(--toast-fg);box-shadow:var(--shadow);font-size:14px;line-height:1.4;word-break:keep-all;opacity:0;transform:translate(-50%,-8px);transition:opacity .16s,transform .16s;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .toast.over{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:60}
-.toast button{flex:none;font-weight:700;color:var(--toast-act)}
+.toast button{flex:none;min-height:48px;min-width:48px;margin:-12px -8px -12px 0;padding:0 8px;font-weight:700;color:var(--toast-act)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 /* 환율 머리 버튼: 아이콘 + 글자 */
 .lbtn{min-width:48px;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 4px;border-radius:12px;color:var(--ink-2);font-size:14px;font-weight:600}
@@ -361,6 +361,23 @@ details.olds>summary::after{content:"▾";margin-left:6px}details.olds[open]>sum
 @keyframes ai-spin{to{transform:rotate(360deg)}}
 .ai-sheet .ai-card .row .btn.sec.bad{color:#C0392B!important;color:color-mix(in srgb,#E5362A 58%,var(--ai-ink))!important}.ai-sheet .ai-card .row .btn.main[data-bk="cancel"]{background:#FFE58A!important;color:#7A4F00!important;box-shadow:inset 0 0 0 1.5px #F5B400!important}
 @media (prefers-reduced-motion:reduce){.ai-sheet .ai-chk.spin svg{animation:none}}
+
+.vhead h1{white-space:nowrap}.addrow{display:flex;flex-wrap:wrap;column-gap:18px}.lbtn{white-space:nowrap}.lbtn svg{flex:none}:root[data-size="1.3"] .vhead{gap:6px}.pbtns .btn{white-space:nowrap}@media (max-width:400px){:root[data-size="1.3"] .pbtns{gap:4px}:root[data-size="1.3"] .pbtns .btn{padding:0 6px}:root[data-size="1.3"] .pbtns svg{display:none}:root[data-size="1.3"] #vPreset h1{font-size:19px}}.pbtns{gap:8px;margin-right:0}
+.rate.my{color:var(--jade-ink);font-weight:700}
+.sprow,.odrow,.hlrow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}
+.spamt{flex:1 1 45%;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.spamt b{display:block;font-size:16px}.spamt small{font-size:14px;color:var(--ink-3)}
+.sprow .inp{flex:1 1 45%;min-width:0}
+.odrow{gap:0}.odrow>span{flex:1;min-width:0;font-size:16px;font-weight:600;overflow-wrap:anywhere}.odrow small{font-size:14px;font-weight:500;color:var(--ink-3)}.odrow .iconbtn:disabled{opacity:.25}
+.hlrow{padding:0}.hlrow .hl{flex:1;min-width:0;border:0;overflow-wrap:anywhere}
+.won{display:flex;align-items:center;gap:8px}.won .inp{flex:1;min-width:0}
+.low1 .padtop,.low1 .fxstatus,.low1 .kor{display:none}.low1 .vhead{padding-top:4px}.low1 .hist-in{padding-top:0}
+.low2 .keys{gap:5px}.low2 .k{height:36px;border-radius:12px;font-size:22px}.low2 .pad{padding-block:4px 6px}.low2 .prevline{display:none}.low2 .meta{min-height:0}.low2 .expr{font-size:min(var(--fs,50px),32px)}.low2 .fxrow{padding-block:4px}
+@media (orientation:landscape) and (max-height:500px){
+.app{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+.app>*{grid-column:1/-1}.app>.views{grid-column:1;grid-row:2}.app>.pad{grid-column:2;grid-row:2;display:flex;flex-direction:column;min-height:0}.app>.pad[hidden]{display:none}.app>.tabs{grid-row:3;height:50px}
+.app.nopad>.views{grid-column:1/-1}
+.pad .keys{flex:1;min-height:0;grid-auto-rows:minmax(0,1fr);gap:5px}.pad .k{height:auto;min-height:0;border-radius:12px;font-size:22px}.pad .strip{padding-bottom:4px}
+.tab{flex-direction:row;gap:6px}.vhead{padding-top:4px}.sheet{max-width:560px}}
 </style>
 
 <div class="app" id="app">
@@ -390,7 +407,7 @@ details.olds>summary::after{content:"▾";margin-left:6px}details.olds[open]>sum
     <section class="view gut" id="vPreset" aria-label="계산식" hidden>
       <header class="vhead">
         <h1>계산식</h1>
-        <button class="btn pri sm" id="newPreset" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>새 계산식</button>
+        <div class="hbtns pbtns"><button class="btn sec sm" id="pOrder" type="button">칩 순서</button><button class="btn pri sm" id="newPreset" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>새 계산식</button></div>
       </header>
       <input class="qbox" id="pQ" type="search" placeholder="이름이나 계산식으로 찾기" autocomplete="off" aria-label="계산식 찾기">
       <div class="plist" id="plist"></div>

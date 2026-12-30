@@ -6,8 +6,8 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '2.0.9';
-const CODE = 45; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
+const BUILD = '2.0.10';
+const CODE = 46; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -15,6 +15,14 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v2.0.10', d: '2026.12.30', items: [
+    "🧾 여행 지출 목록이 생겼어요. 메모를 남기고, 잘못 넣은 것만 골라 지울 수 있어요",
+    "💱 실제로 환전한 환율을 '내 환율'로 넣어 계산할 수 있어요",
+    "↕️ 통화와 계산기 칩의 순서를 바꿀 수 있어요",
+    "🗑️ 계산 기록을 하나씩 지울 수 있어요",
+    "📱 가로 화면과 낮은 화면에서도 결과가 보여요",
+    "🐞 식 속 숫자를 고칠 때 기호가 겹치던 문제, 여행 예산의 통화가 원으로 바뀌던 문제, 백업 알림이 버튼을 가리던 문제를 고쳤어요",
+  ] },
   { v: 'v2.0.9', d: '2026.12.27', items: [
     "📱 화면이 꺼진 사이 휴대폰이 앱을 정리해도 앱이 꺼지지 않고 다시 열려요",
   ] },
@@ -480,6 +488,8 @@ function fmt(x) {
   }
   return NF.format(x).replace(/^-/, '−');
 }
+/* 계산식 결과는 1,000이 넘으면 소수 둘째 자리까지만 보여 줘요 (이어서 계산하는 값은 그대로) */
+const short2 = x => (isFinite(x) && Math.abs(x) >= 1000 && Math.abs(x) < 1e13 ? Math.round(x * 100) / 100 : x);
 function fmtMoney(x, d) {
   if (x == null || !isFinite(x)) return '–';
   if (x === 0) return '0';
@@ -693,6 +703,9 @@ const ICON = {
   star: sv('<path d="M12 3.6l2.55 5.17 5.7.83-4.12 4.02.97 5.68L12 16.6l-5.1 2.7.97-5.68L3.75 9.6l5.7-.83z"/>'),
   edit: sv('<path d="M4 20h4.2L19.3 8.9a2.2 2.2 0 0 0-3.1-3.1L5 16.9V20z"/><path d="M14.5 7.5l3 3"/>'),
   swap: sv('<path d="M7 4L3.5 7.5 7 11M3.5 7.5H17M17 13l3.5 3.5L17 20M20.5 16.5H7"/>'),
+  up: sv('<path d="M12 19V5M6 11l6-6 6 6"/>', 2.2),
+  down: sv('<path d="M12 5v14M6 13l6 6 6-6"/>', 2.2),
+  top: sv('<path d="M5 4h14M12 20V9M6 14l6-6 6 6"/>', 2.2),
   plus: sv('<path d="M12 5v14M5 12h14"/>', 2.2),
   share: sv('<path d="M12 14.5V3.5M7.5 8L12 3.5 16.5 8"/><path d="M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"/>'),
   check: sv('<path d="M5 12.5l4.2 4.2L19 7"/>', 2.8)
@@ -707,6 +720,7 @@ function defaults() {
     calc: { expr: '', done: false, prev: null },
     fx: { list: ['KRW', 'USD', 'EUR'], active: 'USD', expr: '', done: false },
     cx: { on: true, from: 'KRW', to: 'USD' },
+    my: {}, /* 내 환율: { USD: 1420 } = 1 USD를 1,420원에 바꿈 (엔처럼 100 단위로 보는 돈은 100 JPY 값) */
     rates: { r: clone(RATE_SNAPSHOT.r), at: RATE_SNAPSHOT.at, src: RATE_SNAPSHOT.src, got: 0 },
     presets: clone(BUILTIN), learned: {}, hist: [], fxHist: [], tz: '', upd: 0, bi: 2,
     budget: { on: false, total: 0, cur: 'USD', until: '', spent: [] }
@@ -720,18 +734,30 @@ function presetRoom(n) {
   toast(`계산식은 ${PRESET_MAX}개까지 저장할 수 있어요. 안 쓰는 계산식을 지운 뒤 넣어 주세요`);
   return false;
 }
+const MEMO_MAX = 30;
+/* 지출 하나: a 금액, c 통화, t 시각, m 메모, b·bc 쓸 때 환율로 바꾼 예산 통화 금액 (환율이 바뀌어도 쓴 돈은 그대로) */
+function spendClean(x) {
+  const o = { a: +x.a, c: x.c, t: Number.isFinite(+x.t) ? +x.t : 0 };
+  if (typeof x.m === 'string' && x.m.trim()) o.m = x.m.trim().slice(0, MEMO_MAX);
+  if (typeof x.b === 'number' && isFinite(x.b) && x.b > 0 && hasOwn(CUR, x.bc)) { o.b = x.b; o.bc = x.bc; }
+  return o;
+}
+let loadBad = false;
 function load() {
   const o = defaults();
   let s = null;
-  try { s = JSON.parse(localStorage.getItem(STORE) || localStorage.getItem('ddoksem-v1') || 'null'); } catch (e) { s = null; }
-  if (!s || s.v !== 1) return o;
+  let raw = null;
+  /* 저장된 기록을 읽지 못하면 원본을 따로 남겨 두고 알려 드려요 (그냥 덮어쓰지 않게) */
+  const bad = () => { loadBad = true; try { localStorage.setItem(STORE + '-bad', raw); } catch (e) { /* 무시 */ } };
+  try { raw = localStorage.getItem(STORE) || localStorage.getItem('ddoksem-v1'); s = JSON.parse(raw || 'null'); } catch (e) { s = null; }
+  if (!s || s.v !== 1) { if (raw) bad(); return o; }
   try {
     if (['calc', 'fx', 'preset'].includes(s.tab)) o.tab = s.tab;
     if (s.budget && typeof s.budget === 'object') {
       const b = s.budget, cur = hasOwn(CUR, b.cur) ? b.cur : 'KRW';
       const total = +b.total;
       const spent = Array.isArray(b.spent) ? b.spent.filter(x => x && isFinite(+x.a) && +x.a > 0 && hasOwn(CUR, x.c)).slice(0, BG_MAX)
-        .map(x => ({ a: +x.a, c: x.c, t: +x.t || 0 })) : [];
+        .map(spendClean) : [];
       o.budget = { on: !!b.on, total: isFinite(total) && total > 0 ? Math.min(total, 1e12) : 0, cur: cur, until: /^\d{4}-\d{2}-\d{2}$/.test(b.until || '') ? b.until : '', spent: spent };
     }
     if (s.calc && typeof s.calc.expr === 'string') {
@@ -739,9 +765,7 @@ function load() {
       o.calc = { expr: s.calc.expr.slice(0, 120), done: !!s.calc.done, prev: pv && (typeof pv.e === 'string' || typeof pv.l === 'string') ? pv : null };
     }
     if (s.fx && Array.isArray(s.fx.list)) {
-      let list = s.fx.list.filter(c => hasOwn(CUR, c));
-      /* 예전 기본 목록을 그대로 쓰던 분은 새 기본 목록(원·달러·유로)으로 바꿔요 */
-      if (list.join() === 'KRW,USD,JPY,EUR,CNY') list = o.fx.list.slice();
+      const list = s.fx.list.filter(c => hasOwn(CUR, c));
       if (list.length) {
         o.fx.list = list;
         o.fx.active = list.includes(s.fx.active) ? s.fx.active : list[0];
@@ -750,6 +774,7 @@ function load() {
       }
     }
     if (s.cx && hasOwn(CUR, s.cx.from) && hasOwn(CUR, s.cx.to)) o.cx = { on: s.cx.on !== false, from: s.cx.from, to: s.cx.to };
+    if (s.my && typeof s.my === 'object') Object.keys(s.my).forEach(c => { const v = s.my[c]; if (c !== 'KRW' && hasOwn(CUR, c) && typeof v === 'number' && isFinite(v) && v > 0) o.my[c] = v; });
     if (s.rates && s.rates.r && typeof s.rates.r === 'object' && s.rates.r.KRW > 0 && s.rates.r.USD > 0 && Number.isFinite(s.rates.at) && s.rates.at >= o.rates.at && s.rates.at <= Date.now() + 864e5 && Object.keys(s.rates.r).every(k => { const v = s.rates.r[k]; return typeof v === 'number' && isFinite(v) && v > 0; })) o.rates = s.rates;
     if (Array.isArray(s.presets)) o.presets = s.presets.filter(p => p && typeof p.f === 'string' && typeof p.name === 'string' && typeof p.id === 'string').slice(0, PRESET_MAX);
     if (s.learned && typeof s.learned === 'object' && !Array.isArray(s.learned)) { o.learned = {}; Object.keys(s.learned).slice(0, 300).forEach(k => { const L = s.learned[k]; if (k.length <= 160 && k !== '__proto__' && L && typeof L === 'object' && Number.isFinite(L.n) && Number.isFinite(L.t)) o.learned[k] = L; }); }
@@ -760,9 +785,7 @@ function load() {
     if (typeof s.upd === 'number') o.upd = s.upd;
     /* 새로 생긴 기본 계산식(주유)은 기존 사용자에게 한 번만 넣어요. 지운 뒤엔 다시 넣지 않아요 */
     if (!(s.bi >= 2) && o.presets.length < PRESET_MAX) BUILTIN.forEach(b => { if (FUEL_IDS.includes(b.id) && !o.presets.find(p => p.id === b.id)) o.presets.push(clone(b)); });
-    if (o.calc.expr === '38700' && o.calc.prev && o.calc.prev.e === '12900*3') o.calc = { expr: '', done: false, prev: null };
-    if (o.fx.expr === '100' && o.fx.done && o.fx.active === 'USD') { o.fx.expr = ''; o.fx.done = false; }
-  } catch (e) { return defaults(); }
+  } catch (e) { bad(); return defaults(); }
   return o;
 }
 const S = load();
@@ -797,10 +820,12 @@ el.ver.innerHTML = '<span>' + esc(APP.label.split('.').slice(0, 2).join('.')) + 
 /* ───── 환율 도우미 ───── */
 const curDec = c => (hasOwn(CUR, c) ? CUR[c][2] : 2);
 const money = (x, c) => fmtMoney(x, curDec(c));
+/* 1 USD에 해당하는 그 통화 금액. 내 환율을 정한 통화는 원 기준으로 맞춰요 */
+const rateOf = c => (hasOwn(S.my, c) ? S.rates.r.KRW * CUR[c][3] / S.my[c] : S.rates.r[c]);
 function conv(x, a, b) {
-  const R = S.rates.r;
-  if (x == null || !R[a] || !R[b]) return null;
-  return x / R[a] * R[b];
+  const p = rateOf(a), q = rateOf(b);
+  if (x == null || !p || !q) return null;
+  return a === b ? x : x / p * q;
 }
 function roundCur(x, c) {
   if (x == null || !isFinite(x)) return x;
@@ -823,7 +848,7 @@ function press(k) {
   if (k === '=') { if (isCalc) clearCur(); return equals(ed); }
   if (k === 'AC') { ed.expr = ''; ed.done = false; if (isCalc) { S.calc.prev = null; clearCur(); } return changed(); }
   if (mid) return pressMid(k);
-  if (k === 'BS') { ed.expr = ed.expr.slice(0, -1); ed.done = false; if (isCalc) S.calc.prev = null; return changed(); }
+  if (k === 'BS') { const dv = ed.done ? Math.abs(edValue(ed) || 0) : 0; ed.expr = dv && (dv >= 1e16 || dv < 1e-6) ? '' : ed.expr.slice(0, -1); ed.done = false; if (isCalc) S.calc.prev = null; return changed(); }
   const fresh = ed.done && (/^\d$/.test(k) || k === '00' || k === '.');
   const out = applyKey(fresh ? '' : ed.expr, k);
   if (out == null) return;
@@ -843,9 +868,11 @@ function pressMid(k) {
   } else {
     /* 고른 숫자는 숫자 키로 바꾸고, 기호 키면 그 숫자 뒤에 넣는다 */
     if (c.sel && !(/^\d$/.test(k) || k === '00' || k === '.')) { left = s.slice(0, b); right = s.slice(b); }
-    const out = applyKey(left, k);
+    const wasOp = /[+\-*/(]$/.test(left), out = applyKey(left, k);
     if (out == null) return;
     left = out;
+    /* 숫자 바로 뒤에 기호를 넣으면 원래 있던 기호와 겹치지 않게 바꿔 넣어요 (12−3 → 12+3) */
+    if (left && !wasOp && '+-*/'.includes(k)) right = right.replace(/^[+\-*/]/, '');
   }
   const ne = left + right;
   if (ne.length > 120) return toast('식이 너무 길어요');
@@ -939,6 +966,8 @@ function chipLabel(p, vals) {
   return p.name;
 }
 /* 원 단위 프리셋은 결과를 반올림 (dp = 소수 자릿수) */
+/* 주유 계산식의 단위와 연비 맞춤은 기본 식 그대로일 때만 */
+const askUnit = p => { const b = BUILTIN_ASK[p.id] && BUILTIN.find(q => q.id === p.id); return b && b.f === p.f ? BUILTIN_ASK[p.id] : ''; };
 const presetRound = (p, r) => (typeof p.dp === 'number' && isFinite(r) ? Math.round(r * Math.pow(10, p.dp)) / Math.pow(10, p.dp) : r);
 /* 기록에 남길 이름: 직접 만든 프리셋은 미리 채운 값도 같이 (예: 택배비 포함 · 배송비 3,000) */
 function recLabel(p, vals) {
@@ -964,7 +993,7 @@ function chipTap(btn) {
   if (!p) return;
   const info = presetInfo(p);
   if (info.err) return sheetPresetEdit(p);
-  if (BUILTIN_ASK[p.id]) return sheetPresetCalc(p, x);
+  if (askUnit(p)) return sheetPresetCalc(p, x);
   const vals = Object.assign({}, p.vals);
   /* 나머지 값이 다 채워져 있으면 창 없이 바로 계산 (값은 알림의 '값 바꾸기'로 고침) */
   if (info.secondary.some(v => typeof vals[v] !== 'number')) return sheetPresetCalc(p, x);
@@ -1026,6 +1055,21 @@ function render() {
   el.pad.hidden = t === 'preset';
   if (t === 'calc') renderCalc(); else if (t === 'fx') renderFX(); else renderPresets();
   if (t !== 'preset') renderStrip();
+  fit();
+}
+/* 화면이 낮아 결과나 입력 줄이 안 보이면 칩 줄을 접고, 그래도 모자라면 숫자판을 줄여요 */
+let fitSig = '', fitN = 0;
+function fit() {
+  const app = $('#app'), t = S.tab, sig = [t, innerWidth, innerHeight, VIEW.size, app.childElementCount, $('#demoBar').hidden].join();
+  app.classList.toggle('nopad', t === 'preset');
+  if (sig !== fitSig) { fitSig = sig; fitN = 0; app.classList.remove('low1', 'low2'); }
+  if (t === 'preset') return;
+  const short = () => {
+    if (t === 'calc') return el.vCalc.scrollHeight > el.vCalc.clientHeight + 1;
+    const row = $('.fxrow', el.fxlist); return !!row && el.fxlist.clientHeight < row.offsetHeight + 4;
+  };
+  while (fitN < 2 && short()) app.classList.add('low' + (++fitN));
+  if (t === 'fx') fxShowActive();
 }
 
 /* 입력 중인 식: 숫자마다 눌러서 고를 수 있게 칸을 나누고, 커서를 그린다 */
@@ -1057,7 +1101,7 @@ function renderCalc() {
     el.prevline.classList.toggle('can', canFix);
     /* 큰 수를 정확히 계산한 결과(글자)는 그대로 쉼표만 넣어 보여 준다 */
     const exact = val != null && Math.abs(val) >= 1e15 && /^-?\d+(\.\d+)?$/.test(c.expr) && c.expr.replace(/^-|\./g, '').length > 15;
-    const txt = val == null ? '0' : exact ? (c.expr[0] === '-' ? '−' + groupNum(c.expr.slice(1)) : groupNum(c.expr)) : fmt(val);
+    const txt = val == null ? '0' : exact ? (c.expr[0] === '-' ? '−' + groupNum(c.expr.slice(1)) : groupNum(c.expr)) : fmt(c.prev && c.prev.l ? short2(val) : val);
     el.expr.textContent = txt;
     el.expr.classList.add('done');
     el.expr.style.setProperty('--fs', sizeClass(txt.length) + 'px');
@@ -1097,7 +1141,7 @@ function renderHist() {
   }
   const off = S.hist.length - H.length;
   el.histIn.innerHTML = '<div class="hbar">' + (DEMO ? '' : '<button class="hclear" type="button" data-act="hclear">기록 지우기</button>') + `<button class="hclear" type="button" data-act="hfind">🔎 기록 찾기${S.hist.length > H.length ? ` (전체 ${S.hist.length}개)` : ''}</button></div>` + H.map((h, i) =>
-    `<button class="hrow" type="button" data-hi="${off + i}"><span>${h.e ? prettyExpr(h.e, true) : esc((h.x != null ? fmt(h.x) + ' → ' : '') + h.l)}</span><b>= ${esc(h.xs ? (h.xs[0] === '-' ? '−' + groupNum(h.xs.slice(1)) : groupNum(h.xs)) : fmt(h.r))}</b></button>`).join('');
+    `<button class="hrow" type="button" data-hi="${off + i}"><span>${h.e ? prettyExpr(h.e, true) : esc((h.x != null ? fmt(h.x) + ' → ' : '') + h.l)}</span><b>= ${esc(h.xs ? (h.xs[0] === '-' ? '−' + groupNum(h.xs.slice(1)) : groupNum(h.xs)) : fmt(h.l ? short2(h.r) : h.r))}</b></button>`).join('');
   el.hist.scrollTop = el.hist.scrollHeight;
 }
 
@@ -1110,7 +1154,7 @@ function renderMeta(val) {
     const cv = conv(val, cx.from, cx.to);
     if (cv != null) {
       const txt = cx.to === 'KRW' ? (korUnits(cv) || money(cv, 'KRW')) + '원' : money(cv, cx.to) + ' ' + cx.to;
-      h += `<button class="cxbtn" type="button" data-act="cx" aria-label="환율 표시 바꾸기"><small>${cx.from}→</small>≈ ${esc(txt)}</button><button class="cxswap" type="button" data-act="cxswap" aria-label="통화 방향 바꾸기">${ICON.swap}</button>`;
+      h += `<button class="cxbtn" type="button" data-act="cx" aria-label="환율 표시 바꾸기"><small>${[cx.from, cx.to].some(c => hasOwn(S.my, c)) ? '내 환율 · ' : ''}${cx.from}→</small>≈ ${esc(txt)}</button><button class="cxswap" type="button" data-act="cxswap" aria-label="통화 방향 바꾸기">${ICON.swap}</button>`;
     }
   } else {
     h += '<button class="cxbtn off" type="button" data-act="cx">환율 보기</button>';
@@ -1152,14 +1196,16 @@ function renderFxStatus() {
 const bgToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 function bgSpent() {
   const b = S.budget;
-  return b.spent.reduce((n, x) => n + conv(x.a, x.c, b.cur), 0);
+  return b.spent.reduce((n, x) => n + (spentIn(x, b.cur) || 0), 0);
 }
+const spentIn = (x, cur) => (x.b ? conv(x.b, x.bc, cur) : conv(x.a, x.c, cur));
+const curTxt = (v, c) => money(v, c) + (c === 'KRW' ? '원' : ' ' + c);
 function bgDaysLeft() {
   const b = S.budget;
   if (!b.until) return 0;
   const end = new Date(b.until + 'T23:59:59'), now = new Date();
   if (isNaN(end)) return 0;
-  return Math.max(1, Math.ceil((end - now) / 864e5));
+  return end < now ? -1 : Math.max(1, Math.ceil((end - now) / 864e5));
 }
 function bgHTML() {
   const b = S.budget, unit = b.cur === 'KRW' ? '원' : ' ' + b.cur;
@@ -1169,15 +1215,103 @@ function bgHTML() {
       `<button class="addcur" type="button" data-act="bgOn">${ICON.plus}예산 정하기</button></div>`;
   }
   const used = bgSpent(), left = b.total - used, days = bgDaysLeft();
-  const perDay = days && left > 0 ? left / days : 0;
+  const perDay = days > 0 && left > 0 ? left / days : 0;
   const over = left < 0;
   return `<div class="bg${over ? ' over' : ''}"><p class="sect" style="margin:6px 0 2px">여행 예산` +
     `<button class="hclear" type="button" data-act="bgEdit">고치기</button></p>` +
     `<p class="bgleft">${over ? '예산보다 ' : '남은 돈 '}<b>${esc(money(Math.abs(left), b.cur))}${esc(unit)}</b>${over ? ' 더 썼어요' : ''}</p>` +
     `<p class="hint" style="margin:2px 0 8px">예산 ${esc(money(b.total, b.cur))}${esc(unit)} · 쓴 돈 ${esc(money(used, b.cur))}${esc(unit)}` +
-    (days ? ` · ${days}일 남음${perDay ? ` · 하루 ${esc(money(perDay, b.cur))}${esc(unit)}` : ''}` : '') + `</p>` +
+    (days < 0 ? ' · 여행이 끝났어요' : days ? ` · ${days}일 남음${perDay ? ` · 하루 ${esc(money(perDay, b.cur))}${esc(unit)}` : ''}` : '') + `</p>` +
     `<div class="row"><button class="btn sec" type="button" data-act="bgAdd">지금 금액 빼기</button>` +
-    (b.spent.length ? `<button class="btn sec" type="button" data-act="bgUndo">마지막 지출 되돌리기</button>` : '') + `</div></div>`;
+    (b.spent.length ? `<button class="btn sec" type="button" data-act="bgList">지출 ${b.spent.length}개 보기</button>` : '') + `</div></div>`;
+}
+/* 지출 목록: 날짜마다 모아 보고, 하나씩 지우거나 메모를 남겨요 */
+function sheetSpent() {
+  const b = S.budget;
+  openSheet(`<div class="grab"></div>
+    <div class="shead"><div><h2>지출 목록</h2><p class="hint" id="spSum"></p></div>${CLOSE}</div><div id="spBox" data-nosave></div>`, sh => {
+    const box = $('#spBox', sh);
+    const dayKey = t => { const d = new Date(t); return t ? `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}` : ''; };
+    const draw = () => {
+      const top = el.sheet.scrollTop, sums = {};
+      b.spent.forEach(x => { const k = dayKey(x.t); sums[k] = (sums[k] || 0) + (spentIn(x, b.cur) || 0); });
+      $('#spSum', sh).textContent = b.spent.length ? `모두 ${curTxt(bgSpent(), b.cur)} 썼어요` : '';
+      let last = null;
+      box.innerHTML = b.spent.length ? b.spent.map((x, i) => {
+        const d = new Date(x.t), k = dayKey(x.t);
+        const head = k !== last ? `<p class="sect">${x.t ? `${d.getMonth() + 1}월 ${d.getDate()}일${k === dayKey(Date.now()) ? ' · 오늘' : ''}` : '날짜 없음'}<small>${esc(curTxt(sums[k], b.cur))}</small></p>` : '';
+        last = k;
+        return `${head}<div class="sprow"><div class="spamt"><b>${esc(curTxt(x.a, x.c))}</b>${x.c !== b.cur ? `<small>≈ ${esc(curTxt(spentIn(x, b.cur) || 0, b.cur))}</small>` : ''}</div>` +
+          `<input class="inp txt" type="text" maxlength="${MEMO_MAX}" autocomplete="off" enterkeyhint="done" placeholder="메모" value="${esc(x.m || '')}" data-sm="${i}" aria-label="${esc(curTxt(x.a, x.c))} 메모">` +
+          `<button class="iconbtn" type="button" data-sx="${i}" aria-label="${esc(curTxt(x.a, x.c))} 지우기">${ICON.x}</button></div>`;
+      }).join('') : '<p class="empty">아직 지출이 없어요. 환율 화면에서 금액을 넣고 ‘지금 금액 빼기’를 누르면 여기에 쌓여요.</p>';
+      el.sheet.scrollTop = top;
+    };
+    const memo = t => { const x = b.spent[+t.dataset.sm]; if (!x) return; const m = t.value.trim().slice(0, MEMO_MAX); if (m) x.m = m; else delete x.m; save(); };
+    box.addEventListener('input', e => { if (e.target.dataset.sm != null) memo(e.target); });
+    box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.sm != null) e.target.blur(); });
+    box.addEventListener('click', e => {
+      const t = e.target.closest('[data-sx]'); if (!t) return;
+      const i = +t.dataset.sx, gone = b.spent[i]; if (!gone) return;
+      b.spent.splice(i, 1); changed(); draw();
+      toast('지출을 지웠어요', ['되돌리기', () => { b.spent.splice(Math.min(i, b.spent.length), 0, gone); changed(); if (box.isConnected) draw(); }]);
+    });
+    draw();
+  });
+}
+/* 내 환율: 실제로 바꾼 환율로 계산해요. 비우면 기준 환율 */
+function sheetMyRate() {
+  const list = S.fx.list.concat(Object.keys(S.my).filter(c => !S.fx.list.includes(c))).filter(c => c !== 'KRW');
+  const baseOf = c => S.rates.r.KRW * CUR[c][3] / S.rates.r[c];
+  openSheet(`<div class="grab"></div>
+    <div class="shead"><h2>내 환율</h2>${CLOSE}</div>
+    <p class="hint">은행이나 환전소에서 실제로 바꾼 환율을 넣으면 그 값으로 계산해요. 비워 두면 기준 환율을 써요.</p>
+    ${list.length ? list.map(c => `<div class="field"><label for="my${c}">${CUR[c][1]} ${CUR[c][3]} ${c}<small>${esc(CUR[c][0])}</small></label><div class="won"><input class="inp" id="my${c}" data-my="${c}" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="${esc(fmtMoney(baseOf(c), 2))}" value="${hasOwn(S.my, c) ? esc(String(S.my[c])) : ''}"><span>원</span></div></div>`).join('')
+      + '<p class="hint" id="myErr" role="status"></p><div class="btns"><button class="btn pri" type="button" data-save data-act="mySave">저장</button></div>'
+      : '<p class="empty">원 말고 다른 통화를 먼저 추가해 주세요.</p>'}`, sh => {
+    const sv = $('[data-act="mySave"]', sh); if (!sv) return;
+    let warned = '';
+    sv.addEventListener('click', () => {
+      const my = {}, err = $('#myErr', sh); let far = '';
+      for (const i of sh.querySelectorAll('[data-my]')) {
+        const c = i.dataset.my, raw = i.value.replace(/[,\s원]/g, ''); if (!raw) continue;
+        const v = +raw;
+        if (!isFinite(v) || v <= 0) { err.className = 'hint err'; err.textContent = `${CUR[c][0]} 환율을 숫자로 넣어 주세요`; i.focus(); return; }
+        const k = v / baseOf(c); if ((k > 1.5 || k < 1 / 1.5) && v !== S.my[c]) far = far || c;
+        my[c] = v;
+      }
+      const sig = JSON.stringify(my);
+      if (far && warned !== sig) { warned = sig; err.className = 'hint err'; err.textContent = `기준 환율(${CUR[far][3]} ${far} = ${fmtMoney(baseOf(far), 2)}원)과 많이 달라요. 맞으면 저장을 한 번 더 눌러 주세요`; return; }
+      S.my = my; S.fx.src = null; changed(); closeSheet();
+      toast(Object.keys(my).length ? '내 환율로 계산해요' : '기준 환율로 계산해요');
+    });
+  });
+}
+/* 순서 바꾸기: 통화(cur)와 계산기 칩(pin) */
+function sheetOrder(kind) {
+  const cur = kind === 'cur';
+  const get = () => (cur ? S.fx.list.slice() : S.presets.filter(p => p.pin));
+  const put = L => { if (cur) S.fx.list = L; else { let i = 0; S.presets = S.presets.map(p => (p.pin ? L[i++] : p)); } changed(); };
+  const name = x => (cur ? `${CUR[x][1]} ${x} <small>${esc(CUR[x][0])}</small>` : esc(chipLabel(x)));
+  const plain = x => (cur ? CUR[x][0] : chipLabel(x));
+  openSheet(`<div class="grab"></div>
+    <div class="shead"><div><h2>${cur ? '통화 순서' : '계산기 칩 순서'}</h2><p class="hint">바꾸면 바로 저장돼요</p></div>${CLOSE}</div><div id="odBox"></div>`, sh => {
+    const box = $('#odBox', sh);
+    const draw = () => {
+      const L = get(), top = el.sheet.scrollTop, b = (i, d, ic, t, off) => `<button class="iconbtn" type="button" data-od="${i}" data-dir="${d}" aria-label="${esc(plain(L[i]))} ${t}"${off ? ' disabled' : ''}>${ICON[ic]}</button>`;
+      box.innerHTML = L.length ? L.map((x, i) => `<div class="odrow"><span>${name(x)}</span>${b(i, 'top', 'top', '맨 위로', !i)}${b(i, 'up', 'up', '위로', !i)}${b(i, 'down', 'down', '아래로', i === L.length - 1)}</div>`).join('') : '<p class="empty">계산식 옆의 ★을 켜면 칩에 나오고, 여기서 순서를 바꿀 수 있어요.</p>';
+      el.sheet.scrollTop = top;
+    };
+    box.addEventListener('click', e => {
+      const t = e.target.closest('[data-od]'); if (!t || t.disabled) return;
+      const L = get(), i = +t.dataset.od, d = t.dataset.dir, j = d === 'top' ? 0 : d === 'up' ? i - 1 : i + 1;
+      if (j < 0 || j >= L.length) return;
+      L.splice(j, 0, L.splice(i, 1)[0]); put(L); draw();
+      const n = box.querySelector(`[data-od="${j}"][data-dir="${d}"]:not(:disabled)`) || box.querySelector(`[data-od="${j}"]:not(:disabled)`);
+      if (n) n.focus({ preventScroll: true });
+    });
+    draw();
+  });
 }
 /* 예산 정하기·고치기 창 */
 function sheetBudget() {
@@ -1185,11 +1319,11 @@ function sheetBudget() {
   openSheet(`<div class="grab"></div>
     <div class="shead"><h2>여행 예산</h2>${CLOSE}</div>
     <p class="hint">총예산과 여행 마지막 날을 넣으면, 쓸 때마다 빼서 남은 돈과 하루에 쓸 수 있는 돈을 보여 드려요.</p>
-    <label class="bgf"><span>총예산</span><input class="pw" id="bgTotal" type="text" inputmode="decimal" maxlength="15" value="${b.total ? esc(String(b.total)) : ''}" placeholder="예: 1500" aria-label="총예산"></label>
-    <label class="bgf"><span>통화</span><select class="pw" id="bgCur" aria-label="예산 통화">${S.fx.list.map(c => `<option value="${c}"${c === b.cur ? ' selected' : ''}>${esc(CUR[c][0])} (${c === 'KRW' ? '원' : c})</option>`).join('')}</select></label>
-    <label class="bgf"><span>마지막 날</span><input class="pw" id="bgUntil" type="date" value="${esc(b.until)}" min="${bgToday()}" aria-label="여행 마지막 날"></label>
+    <label class="bgf"><span>총예산</span><input class="inp txt" id="bgTotal" type="text" inputmode="decimal" maxlength="15" value="${b.total ? esc(String(b.total)) : ''}" placeholder="예: 1500" aria-label="총예산"></label>
+    <label class="bgf"><span>통화</span><select class="inp txt" id="bgCur" aria-label="예산 통화">${(b.on && !S.fx.list.includes(b.cur) ? [b.cur].concat(S.fx.list) : S.fx.list).map(c => `<option value="${c}"${c === b.cur ? ' selected' : ''}>${esc(CUR[c][0])} (${c === 'KRW' ? '원' : c})</option>`).join('')}</select></label>
+    <label class="bgf"><span>마지막 날</span><input class="inp txt" id="bgUntil" type="date" value="${esc(b.until)}" min="${bgToday()}" aria-label="여행 마지막 날"></label>
     <p class="hint" id="bgErr" role="status"></p>
-    <div class="row"><button class="btn" type="button" data-act="bgSave">저장</button>${b.on ? `<button class="btn sec" type="button" data-act="bgOff">예산 그만 쓰기</button>` : ''}</div>`, sh => {
+    <div class="row"><button class="btn pri" type="button" data-save data-act="bgSave">저장</button>${b.on ? `<button class="btn sec" type="button" data-act="bgOff">예산 그만 쓰기</button>` : ''}</div>`, sh => {
     const sv = $('[data-act="bgSave"]', sh); if (sv) sv.addEventListener('click', bgSave);
     const off = $('[data-act="bgOff"]', sh);
     if (off) off.addEventListener('click', () => {
@@ -1218,23 +1352,32 @@ function bgAddCurrent() {
   const fx = S.fx, v = edValue(fx);
   if (v == null || !isFinite(v) || v <= 0) return toast('먼저 금액을 넣어 주세요');
   const b = S.budget;
-  b.spent.unshift({ a: v, c: fx.active, t: Date.now() });
-  if (b.spent.length > BG_MAX) b.spent.length = BG_MAX;
+  const it = { a: v, c: fx.active, t: Date.now() }, cv = conv(v, fx.active, b.cur);
+  if (cv > 0) { it.b = cv; it.bc = b.cur; }
+  b.spent.unshift(it);
+  /* 너무 많으면 가장 오래된 두 개를 하나로 합쳐요 (쓴 돈 합계는 그대로) */
+  while (b.spent.length > BG_MAX) { const o = b.spent.pop(), n = b.spent[b.spent.length - 1]; b.spent[b.spent.length - 1] = { a: n.a + conv(o.a, o.c, n.c), c: n.c, t: n.t, m: '예전 지출 합계', b: spentIn(n, b.cur) + spentIn(o, b.cur), bc: b.cur }; }
   changed();
-  toast(`${money(v, fx.active)}${fx.active === 'KRW' ? '원' : ' ' + fx.active}을 뺐어요`, ['되돌리기', () => { b.spent.shift(); changed(); }]);
+  toast(`${money(v, fx.active)}${fx.active === 'KRW' ? '원' : ' ' + fx.active}을 뺐어요`, ['되돌리기', () => { const i = b.spent.indexOf(it); if (i >= 0) b.spent.splice(i, 1); changed(); }]);
 }
 
 /* 환율 탭도 계산기처럼 결과를 복사: "100 USD = 133,804원 = 15,788 JPY …" */
+/* 통화를 옮겨 눌러도 처음 넣은 금액을 기준으로 계산해요 (10,000원이 9,996원이 되지 않게) */
+function fxBase() {
+  const fx = S.fx, k = fx.src;
+  if (k && k.to === fx.active && k.out === fx.expr && fx.done) return { v: k.v, c: k.c };
+  return { v: edValue(fx), c: fx.active };
+}
 function fxText() {
-  const fx = S.fx, v = edValue(fx);
+  const fx = S.fx, v = edValue(fx), k = fxBase();
   if (v == null || !isFinite(v) || v === 0) return null;
-  return fx.list.map(c => money(conv(v, fx.active, c), c) + ' ' + (c === 'KRW' ? '원' : c)).join(' = ').replace(/ 원/g, '원');
+  return fx.list.map(c => money(c === fx.active ? v : conv(k.v, k.c, c), c) + ' ' + (c === 'KRW' ? '원' : c)).join(' = ').replace(/ 원/g, '원');
 }
 function renderFX() {
   renderFxStatus();
   const fx = S.fx;
   if (!fx.list.includes(fx.active)) fx.active = fx.list[0];
-  const v = edValue(fx), base = v == null ? 0 : v;
+  const k = fxBase(), base = k.v == null ? 0 : k.v;
   const sc = el.fxlist.scrollTop;
   const credit = S.rates.src === 'fa'
     ? '환율 정보 출처: <a href="https://github.com/fawazahmed0/exchange-api" target="_blank" rel="noopener"><small>Exchange API</small></a>'
@@ -1246,14 +1389,20 @@ function renderFX() {
       amt = (fx.expr ? prettyExpr(fx.expr, true) : '<span class="ph">0</span>') + '<i class="caret" aria-hidden="true"></i>';
       len = fx.expr ? prettyExpr(fx.expr).length + 2 : 1;
     } else {
-      const t = money(conv(base, fx.active, c), c);
+      const t = money(conv(base, k.c, c), c);
       amt = esc(t); len = t.length;
     }
     const sz = len > 17 ? ' s' : len > 12 ? ' m' : '';
-    const rate = c === 'KRW' ? '' : `<span class="rate">${info[3]} ${c} = ${money(conv(info[3], c, 'KRW'), 'KRW')}원</span>`;
-    return `<li class="fxrow${on ? ' on' : ''}" data-code="${c}" role="button" tabindex="0" aria-label="${info[0]}${on ? ' 입력 중' : ''}"><span class="flag" aria-hidden="true">${info[1]}</span><span class="cinfo"><span class="code">${c}</span><span class="cname">${info[0]}</span></span><span class="cval"><span class="amt${sz}">${amt}</span>${rate}</span></li>`;
-  }).join('') + `<li class="fxfoot">${bgHTML()}${S.fxHist.length ? `<p class="sect" style="margin:6px 0 2px">최근 환산<button class="hclear" type="button" data-act="fhclear">지우기</button></p><p class="hint" style="margin:0 0 4px">누르면 그 금액으로 다시 계산해요</p><div class="fxrecent">${S.fxHist.map((h, i) => `<button class="chip" type="button" data-fh="${i}">${CUR[h.c][1]} ${esc(money(h.a, h.c))} ${h.c === 'KRW' ? '원' : h.c}</button>`).join('')}</div>` : ''}<button class="addcur" type="button" data-act="cur">${ICON.plus}통화 추가·빼기</button><p class="credit">${credit} · 하루 한 번 바뀌는 기준 환율이라, 은행에서 실제로 바꿀 땐 수수료만큼 차이가 나요.</p></li>`;
+    const rate = c === 'KRW' ? '' : `<span class="rate${hasOwn(S.my, c) ? ' my' : ''}">${hasOwn(S.my, c) ? '내 환율 ' : ''}${info[3]} ${c} = ${money(conv(info[3], c, 'KRW'), 'KRW')}원</span>`;
+    return `<li class="fxrow${on ? ' on' : ''}" data-code="${c}" role="button" tabindex="0" aria-label="${esc(info[0] + ' ' + (on ? (fx.expr ? prettyExpr(fx.expr) : '0') + ' 입력 중' : money(conv(base, k.c, c), c)))}"><span class="flag" aria-hidden="true">${info[1]}</span><span class="cinfo"><span class="code">${c}</span><span class="cname">${info[0]}</span></span><span class="cval"><span class="amt${sz}">${amt}</span>${rate}</span></li>`;
+  }).join('') + `<li class="fxfoot">${bgHTML()}${S.fxHist.length ? `<p class="sect" style="margin:6px 0 2px">최근 환산<button class="hclear" type="button" data-act="fhclear">지우기</button></p><p class="hint" style="margin:0 0 4px">누르면 그 금액으로 다시 계산해요</p><div class="fxrecent">${S.fxHist.map((h, i) => `<button class="chip" type="button" data-fh="${i}">${CUR[h.c][1]} ${esc(money(h.a, h.c))} ${h.c === 'KRW' ? '원' : h.c}</button>`).join('')}</div>` : ''}<div class="addrow"><button class="addcur" type="button" data-act="cur">${ICON.plus}통화 추가·빼기</button><button class="addcur" type="button" data-act="curOrder">${ICON.up}순서 바꾸기</button><button class="addcur" type="button" data-act="myRate">${ICON.edit}내 환율 넣기</button></div><p class="credit">${credit} · 하루 한 번 바뀌는 기준 환율이라, 은행에서 실제로 바꿀 땐 수수료만큼 차이가 나요.</p></li>`;
   el.fxlist.scrollTop = sc;
+}
+/* 고른 통화 줄이 가려져 있으면 보이게 */
+function fxShowActive() {
+  const row = $('.fxrow.on', el.fxlist); if (!row) return;
+  const L = el.fxlist, top = row.offsetTop - L.offsetTop;
+  if (top < L.scrollTop || top + row.offsetHeight > L.scrollTop + L.clientHeight) L.scrollTop = Math.max(0, top + Math.min(0, row.offsetHeight - L.clientHeight));
 }
 
 /* 환율 탭에서 계산한 금액을 '최근 환산'에 남겨요 (같은 금액은 맨 앞으로, 12개까지) */
@@ -1273,11 +1422,12 @@ function fxRemember() {
 function fxSelect(code, force) {
   const fx = S.fx;
   if (code === fx.active && !force) return;
-  const v = edValue(fx);
-  const nv = v == null ? null : conv(v, fx.active, code);
+  const k = fxBase();
+  const nv = k.v == null ? null : conv(k.v, k.c, code);
   fx.active = code;
-  fx.expr = nv == null ? '' : String(roundCur(nv, code));
+  fx.expr = nv == null ? '' : code === k.c ? String(k.v) : String(roundCur(nv, code));
   fx.done = true;
+  fx.src = nv == null || code === k.c ? null : { v: k.v, c: k.c, to: code, out: fx.expr };
   changed();
 }
 
@@ -1334,7 +1484,7 @@ function sheetPresetCalc(p, x0) {
   const xv = x0 != null ? x0 : edValue(target);
   const vals = Object.assign({}, p.vals);
   if (info.primary && xv != null) vals[info.primary] = xv;
-  const fields = info.vars.map((v, i) => `<div class="field"><label for="pv${i}">${esc(varLabel(v))}${i === 0 && xv != null ? `<small>${S.tab === 'fx' ? '환율 화면 값' : '계산기 값'}</small>` : ''}</label><input class="inp" id="pv${i}" data-var="${esc(v)}" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${typeof vals[v] === 'number' ? esc(String(vals[v])) : ''}"></div>`).join('');
+  const fields = info.vars.map((v, i) => `<div class="field"><label for="pv${i}">${esc(varLabel(v))}${i === 0 && xv != null ? `<small>${S.tab === 'fx' ? '환율 화면 값' : '계산기 값'}</small>` : ''}</label><input class="inp" data-nosave id="pv${i}" data-var="${esc(v)}" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${typeof vals[v] === 'number' ? esc(String(vals[v])) : ''}"></div>`).join('');
   openSheet(`<div class="grab"></div>
     <div class="shead"><div><h2>${esc(p.name)}</h2>${p.note ? `<p class="hint">${esc(p.note)}</p>` : ''}</div>${CLOSE}</div>
     <p class="pform">${esc(prettyFormula(p.f))}</p>
@@ -1352,7 +1502,7 @@ function sheetPresetCalc(p, x0) {
         try { cur[inp.dataset.var] = calc(raw); } catch (e) { bad = bad || `${name}: ${e.message}`; }
       });
       if (!bad) { try { result = presetRound(p, calc(p.f, cur)); } catch (e) { bad = e.message; } }
-      if (bad) { result = null; out.textContent = bad; out.className = 'bad'; } else { out.textContent = fmt(result) + (BUILTIN_ASK[p.id] ? ' ' + BUILTIN_ASK[p.id] : ''); out.className = ''; }
+      if (bad) { result = null; out.textContent = bad; out.className = 'bad'; } else { out.textContent = fmt(short2(result)) + (askUnit(p) ? ' ' + askUnit(p) : ''); out.className = ''; }
     };
     inputs.forEach(i => i.addEventListener('input', upd));
     upd();
@@ -1361,8 +1511,8 @@ function sheetPresetCalc(p, x0) {
       /* 미리 채워 둔 값(할인율·인원·배송비 등)만 이번 값으로 기억. 계산기 숫자나 매번 넣는 값은 기억하지 않아요 */
       info.secondary.forEach(v => { if (p.vals && typeof p.vals[v] === 'number') p.vals[v] = cur[v]; });
       /* 주유 계산끼리 기름값을 맞추고, 계기판으로 구한 연비는 다른 주유 계산에 넣어요 */
-      if (BUILTIN_ASK[p.id]) S.presets.forEach(q => {
-        if (q === p || !BUILTIN_ASK[q.id] || !q.vals) return;
+      if (askUnit(p)) S.presets.forEach(q => {
+        if (q === p || !askUnit(q) || !q.vals) return;
         if (cur['기름값'] > 0 && typeof q.vals['기름값'] === 'number') q.vals['기름값'] = cur['기름값'];
         if (p.id === 'b-eff' && result > 0 && result < 60 && typeof q.vals['연비'] === 'number') q.vals['연비'] = result;
       });
@@ -1372,7 +1522,7 @@ function sheetPresetCalc(p, x0) {
       if (fromPreset) S.tab = 'calc';
       commit(fromPreset ? S.calc : editor(), r, { l: label, x: info.primary ? cur[info.primary] : null });
     });
-    $('[data-act="pcopy"]', sh).addEventListener('click', () => { if (result != null) copyText(String(result)); });
+    $('[data-act="pcopy"]', sh).addEventListener('click', () => { if (result != null) copyText(String(short2(result))); });
     const empty = inputs.find(i => !i.value.trim());
     if (empty) setTimeout(() => empty.focus(), 230);
   });
@@ -1453,7 +1603,7 @@ function sheetPresetEdit(p, seed) {
       const name = (nIn.value.trim() || prettyFormula(f)).slice(0, 24);
       if (!p && !presetRoom()) return;
       if (p) {
-        if (p.f !== f) { delete p.chip; delete p.order; delete p.note; }
+        if (p.f !== f) { delete p.chip; delete p.order; delete p.note; delete p.dp; }
         p.f = f; p.name = name; p.vals = vals;
       } else S.presets.push({ id: 'u' + Date.now().toString(36), name, f, vals, pin: true });
       closeSheet();
@@ -1470,7 +1620,7 @@ function sheetPresetEdit(p, seed) {
         if (i >= 0) S.presets.splice(i, 1);
         closeSheet();
         changed();
-        toast('지웠어요');
+        toast('지웠어요', i >= 0 ? ['되돌리기', () => { S.presets.splice(i, 0, p); changed(); }] : null);
       });
     }
     upd();
@@ -1816,7 +1966,7 @@ function viewMount(sh) {
     const t = e.target.closest('[data-vk]'); if (!t) return;
     VIEW[t.dataset.vk] = t.dataset.vk === 'size' ? +t.dataset.vv : t.dataset.vv;
     try { localStorage.setItem(VIEW_KEY, JSON.stringify(VIEW)); } catch (er) { saveFail(); }
-    viewApply(); box.innerHTML = viewHTML();
+    viewApply(); fit(); box.innerHTML = viewHTML();
   });
 }
 viewApply();
@@ -1863,7 +2013,7 @@ function keepPw(pw) { const i = $('#bkPw', el.sheet); if (i) { i.value = pw; try
     return S.hist.length > 9 || S.budget.spent.length > 0 || S.presets.some(function (p) { return ids.indexOf(p.id) < 0; });
   }
   var bakHost = null;
-  function bakClose() { if (bakHost) { try { bakHost.remove(); } catch (e) { /* 무시 */ } bakHost = null; } }
+  function bakClose() { if (bakHost) { try { bakHost.remove(); } catch (e) { /* 무시 */ } bakHost = null; fit(); } }
   function bakShow() {
     if (bakHost || !document.body) return;
     if (sheetOpen) { setTimeout(bakShow, 4000); return; } // 정보 창이 열려 있으면 닫은 뒤에 보여 준다 (겹쳐 보임, 12/27)
@@ -1872,8 +2022,8 @@ function keepPw(pw) { const i = $('#bkPw', el.sheet); if (i) { i.value = pw; try
     if (Date.now() - bakNum(BAK_ID + ':snz') < BAK_HUSH * 864e5) return;
     if (!bakHasData()) return;
     bakHost = document.createElement('div');
-    bakHost.style.cssText = 'position:fixed;left:0;right:0;top:calc(8px + env(safe-area-inset-top,0px));z-index:2147482000;pointer-events:none';
-    document.body.appendChild(bakHost);
+    bakHost.style.cssText = 'flex:none;padding:calc(8px + env(safe-area-inset-top,0px)) 0 4px'; // 버튼을 덮지 않게 자리를 차지하는 줄로
+    $('#app').prepend(bakHost);
     var sr = bakHost.attachShadow ? bakHost.attachShadow({ mode: 'open' }) : bakHost;
     sr.innerHTML = '<style>:host{all:initial}' +
       '.b{font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;display:flex;align-items:center;gap:10px;' +
@@ -1888,10 +2038,12 @@ function keepPw(pw) { const i = $('#bkPw', el.sheet); if (i) { i.value = pw; try
       '<small>폰을 바꾸거나 앱을 지우면 기록이 사라져요</small></span>' +
       '<button class="go" type="button" data-b="now">백업</button>' +
       '<button class="x" type="button" data-b="later" aria-label="나중에 하기">\u00d7</button></div>';
+    fit();
     sr.addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('[data-b]') : null; if (!t) return;
       if (t.getAttribute('data-b') === 'later') { bakStamp(BAK_ID + ':snz'); bakClose(); return; }
-      bakClose(); try { open(); } catch (er) { /* 무시 */ }
+      sheetVersion(); // 그냥 open()은 브라우저 새 창이 열려요
+      const bx = $('#bkBox', el.sheet); if (bx) bx.parentNode.scrollIntoView({ block: 'start' });
     });
   }
   setTimeout(function () { try { bakShow(); } catch (e) { /* 무시 */ } }, 2500);
@@ -2027,7 +2179,7 @@ function demoOff() {
 /* ───── 계산 기록 찾기 ───── */
 function sheetHistFind() {
   openSheet(`<div class="grab"></div>
-    <div class="shead"><div><h2>계산 기록 찾기</h2><p class="hint">숫자나 이름을 띄어 써서 넣으면 모두 들어 있는 기록만 보여요 (예: 부가 43700). 누르면 그 결과를 계산기에 넣어요.</p></div>${CLOSE}</div>
+    <div class="shead"><div><h2>계산 기록 찾기</h2><p class="hint">숫자나 이름을 띄어 써서 넣으면 모두 들어 있는 기록만 보여요 (예: 부가 43700). 누르면 그 결과를 계산기에 넣고, ×를 누르면 그 기록만 지워요.</p></div>${CLOSE}</div>
     <input class="qbox" id="hQ" type="search" placeholder="찾기" autocomplete="off" aria-label="계산 기록 찾기">
     <div id="hRes"></div>`, sh => {
     const q = $('#hQ', sh), box = $('#hRes', sh);
@@ -2035,11 +2187,18 @@ function sheetHistFind() {
       const v = q.value, list = [];
       for (let i = S.hist.length - 1; i >= 0 && list.length < 100; i--) if (qMatch(v, histText(S.hist[i]))) list.push(i);
       const day = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
-      box.innerHTML = list.length ? list.map(i => { const h = S.hist[i]; return `<button class="hl" type="button" data-hi2="${i}">${h.e ? prettyExpr(h.e, true) : esc((h.x != null ? fmt(h.x) + ' → ' : '') + h.l)} <b>= ${esc(h.xs ? groupNum(h.xs.replace(/^-/, '')) : fmt(h.r))}</b><small>${day(h.t)}</small></button>`; }).join('')
+      box.innerHTML = list.length ? list.map(i => { const h = S.hist[i]; return `<div class="hlrow"><button class="hl" type="button" data-hi2="${i}">${h.e ? prettyExpr(h.e, true) : esc((h.x != null ? fmt(h.x) + ' → ' : '') + h.l)} <b>= ${esc(h.xs ? (h.xs[0] === '-' ? '−' : '') + groupNum(h.xs.replace(/^-/, '')) : fmt(h.l ? short2(h.r) : h.r))}</b><small>${day(h.t)}</small></button><button class="iconbtn" type="button" data-hx="${i}" aria-label="이 기록 지우기">${ICON.x}</button></div>`; }).join('')
         : `<p class="qnone">${S.hist.length ? '맞는 기록이 없어요. 다른 단어로 찾아 주세요.' : '아직 계산 기록이 없어요.'}</p>`;
     };
     q.addEventListener('input', draw);
     box.addEventListener('click', e => {
+      const x = e.target.closest('[data-hx]');
+      if (x) {
+        const i = +x.dataset.hx, gone = S.hist[i]; if (!gone) return;
+        const again = () => { const top = el.sheet.scrollTop; histSig = ''; changed(); if (box.isConnected) draw(); el.sheet.scrollTop = top; };
+        S.hist.splice(i, 1); again();
+        return toast('기록을 지웠어요', ['되돌리기', () => { S.hist.splice(Math.min(i, S.hist.length), 0, gone); again(); }]);
+      }
       const b = e.target.closest('[data-hi2]'); if (!b) return;
       const h = S.hist[+b.dataset.hi2]; if (!h) return;
       closeSheet();
@@ -2106,7 +2265,7 @@ async function refreshRates(manual) {
     try {
       const d = src.read(await fetchJSON(src.url, 7000));
       if (d && d.r && d.r.KRW > 0 && d.r.EUR > 0) {
-        const r = {};
+        const r = Object.assign({}, S.rates.r);
         Object.keys(d.r).forEach(k => { const v = +d.r[k]; if (hasOwn(CUR, k) && v > 0 && isFinite(v)) r[k] = v; });
         r.USD = 1;
         S.rates = { r, at: d.at || Date.now(), src: src.id, got: Date.now() };
@@ -2209,17 +2368,15 @@ el.vCalc.addEventListener('click', e => {
   if (t.closest('#expr') && !S.calc.done && (S.calc.sel || S.calc.cur != null)) { clearCur(); return renderCalc(); }
   if (t.closest('[data-act="cx"]')) return sheetCx();
   if (t.closest('[data-act="cxswap"]')) { const c = S.cx, f = c.from; c.from = c.to; c.to = f; return changed(); }
-  if (t.closest('#expr') && S.calc.done) { const v = edValue(S.calc); if (v != null) copyText(Math.abs(v) >= 1e15 && /^-?\d+(\.\d+)?$/.test(S.calc.expr) ? S.calc.expr : String(v)); }
+  if (t.closest('#expr') && S.calc.done) { const v = edValue(S.calc); if (v != null) copyText(Math.abs(v) >= 1e15 && /^-?\d+(\.\d+)?$/.test(S.calc.expr) ? S.calc.expr : String(S.calc.prev && S.calc.prev.l ? short2(v) : v)); }
 });
 el.fxlist.addEventListener('click', e => {
   if (e.target.closest('[data-act="cur"]')) return sheetCurrencies();
+  if (e.target.closest('[data-act="curOrder"]')) return sheetOrder('cur');
+  if (e.target.closest('[data-act="myRate"]')) return sheetMyRate();
+  if (e.target.closest('[data-act="bgList"]')) return sheetSpent();
   if (e.target.closest('[data-act="bgOn"]') || e.target.closest('[data-act="bgEdit"]')) return sheetBudget();
   if (e.target.closest('[data-act="bgAdd"]')) return bgAddCurrent();
-  if (e.target.closest('[data-act="bgUndo"]')) {
-    const b = S.budget; if (!b.spent.length) return;
-    const gone = b.spent.shift(); changed();
-    return toast('마지막 지출을 되돌렸어요', ['다시 빼기', () => { b.spent.unshift(gone); changed(); }]);
-  }
   const fc = e.target.closest('[data-act="fhclear"]');
   if (fc) {
     if (!fc.classList.contains('armed')) {
@@ -2248,10 +2405,11 @@ el.fxRefresh.addEventListener('click', () => refreshRates(true));
 $('#fxCopy').addEventListener('click', () => { const t = fxText(); if (t) { fxRemember(); copyText(t, '복사했어요 · ' + t); } else toast('금액을 먼저 넣어 주세요'); });
 el.pQ.addEventListener('input', () => renderPresets());
 el.strip.addEventListener('scroll', stripMore, { passive: true });
-window.addEventListener('resize', stripMore);
+window.addEventListener('resize', () => { stripMore(); fit(); });
 $('#demoOff').addEventListener('click', demoOff);
 el.fxAdd.addEventListener('click', () => sheetCurrencies());
 el.newPreset.addEventListener('click', () => sheetPresetEdit(null));
+$('#pOrder').addEventListener('click', () => sheetOrder('pin'));
 el.plist.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
@@ -2263,7 +2421,7 @@ el.plist.addEventListener('click', e => {
   else if (act === 'pack') { const k = PACKS.find(x => x.id === b.dataset.pk); if (k) sheetPack(k); }
   else if (act === 'import') sheetImport('');
   else if (act === 'keep') keepLearned(b.dataset.k);
-  else if (act === 'hide') { const L = S.learned[b.dataset.k]; if (L) { L.hide = true; changed(); toast('숨겼어요'); } }
+  else if (act === 'hide') { const L = S.learned[b.dataset.k]; if (L) { L.hide = true; changed(); toast('숨겼어요', ['되돌리기', () => { delete L.hide; changed(); }]); } }
   else if (act === 'restore') { BUILTIN.forEach(bp => { if (!S.presets.find(q => q.id === bp.id)) S.presets.push(clone(bp)); }); changed(); toast('기본 계산식을 다시 넣었어요'); }
 });
 // 적은 내용이 있을 때 × 나 뒤로 가기로 닫으면 저장할지 묻기 (모든 앱 같은 방식)
@@ -2282,19 +2440,19 @@ function showLeaveNote() {
   n.appendChild(b); document.body.appendChild(n);
   setTimeout(function () { if (n.parentNode) n.remove(); }, 5000);
 }
-function askLeave(box, doClose) {
+function askLeave(box, doClose, again) {
   if (!box) { doClose(); return; }
   var old = box.querySelector('.leave-ask'); if (old) { old.remove(); return; }
   var cands = [];
   Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) {
     var t = (b.textContent || '').replace(/\s+/g, ' ').trim();
-    if (!b.disabled && b.offsetWidth >= box.offsetWidth * 0.4 && (b.hasAttribute('data-save') || (t.length <= 14 && /(저장|등록|추가|넣기|만들기|고치기)/.test(t)))) cands.push(b); // 아래쪽 큰 저장 버튼 ('번역해서 넣기'처럼 앞에 말이 붙어도 찾아요)
+    if (!b.disabled && (b.hasAttribute('data-save') || (b.offsetWidth >= box.offsetWidth * 0.4 && t.length <= 14 && /(저장|등록|추가|넣기|만들기|고치기)/.test(t)))) cands.push(b); // 아래쪽 큰 저장 버튼 ('번역해서 넣기'처럼 앞에 말이 붙어도 찾아요)
   });
   var marked = cands.filter(function (b) { return b.hasAttribute('data-save'); }); if (marked.length === 1) cands = marked;
   var save = cands.length === 1 ? cands[0] : null; // 큰 저장 버튼이 딱 하나일 때만 (헷갈리면 묻지 않고 닫아요)
   if (!save) { doClose(); return; } // 저장 버튼이 없는 창(설정 등)은 바로 저장되니 묻지 않아요
   var auto = false; try { auto = localStorage.getItem('leave-auto-save:ganeum') === '1'; } catch (e) { /* 무시 */ }
-  if (auto) { save.click(); leaveNote(box); return; } // '다음부터 묻지 않고 저장'을 고른 경우
+  if (auto && !again) { save.click(); leaveNote(box); setTimeout(function () { if (sheetOpen && sheetDirty && box.isConnected) askLeave(box, doClose, true); }, 260); return; } // '다음부터 묻지 않고 저장'을 고른 경우. 저장이 안 되면 다시 물어봐요
   var w = document.createElement('div'); w.className = 'leave-ask'; w.setAttribute('role', 'alertdialog');
   var p = document.createElement('p'); p.textContent = '적은 내용이 있어요. 저장할까요?'; w.appendChild(p);
   var row = document.createElement('div'); row.className = 'leave-row'; w.appendChild(row);
@@ -2309,10 +2467,10 @@ function askLeave(box, doClose) {
   try { w.scrollIntoView({ block: 'end' }); row.lastChild.focus({ preventScroll: true }); } catch (e) { /* 무시 */ }
 }
 function leaveCheck() { if (!sheetOpen || !sheetDirty) return false; askLeave(el.sheet.firstElementChild || el.sheet, closeSheet); return true; }
-el.sheetWrap.addEventListener('input', e => { if (typedIn(e.target)) sheetDirty = true; });
+el.sheetWrap.addEventListener('input', e => { if (typedIn(e.target) && !e.target.closest('[data-nosave], #bkBox')) sheetDirty = true; });
 el.sheetWrap.addEventListener('click', e => { const c = e.target.closest('[data-act="close"]'); if (!c) return; if (sheetDirty && !c.classList.contains('scrim') && leaveCheck()) return; if (sheetDirty && c.classList.contains('scrim')) { toast('입력한 내용이 있어요. 닫으려면 × 버튼을 눌러 주세요'); return; } closeSheet(); });
 document.addEventListener('keydown', e => {
-  if (sheetOpen) { if (e.key === 'Escape') closeSheet(); return; }
+  if (sheetOpen) { if (e.key === 'Escape' && !leaveCheck()) closeSheet(); return; }
   const tg = e.target;
   if (tg && tg.closest && tg.closest('input, textarea')) return;
   if (e.metaKey || e.ctrlKey || e.altKey || S.tab === 'preset') return;
@@ -2342,6 +2500,7 @@ window.addEventListener('pagehide', flush);
 
 /* ───── 시작 ───── */
 render();
+if (loadBad) setTimeout(() => toast('저장된 기록을 읽지 못해 새로 시작했어요. 백업 파일이 있으면 불러와 주세요', ['백업', sheetVersion]), 600);
 setTimeout(() => { autoRefresh(); autoUpdateCheck(); if (S.tab === 'fx' || !S.tz) tzCurrency(); }, 400);
 if (INAPP) { let w = 0; try { w = +localStorage.getItem(UPD_KEY) || 0; } catch (e) { /* 무시 */ } updWait(false); if (w && Date.now() - w < 600e3) setTimeout(() => window.AppInfo.updStart(), 700); }
 })();
