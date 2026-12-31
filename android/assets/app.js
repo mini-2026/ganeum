@@ -1,3 +1,5 @@
+/* 이미지로 저장할 때도 우리 글꼴이 쓰이게 미리 불러와요 */
+try{['400 16px NotoKR','700 16px NotoKR','16px AppSym','16px AppEmoji'].forEach(function(f){document.fonts.load(f).catch(function(){})})}catch(e){}
 (function () {
 'use strict';
 
@@ -6,8 +8,8 @@
 /* 앱(APK) 안에서는 window.Android(폰 기능 연결)가 있다. 웹(github.io)과 앱은 인터넷으로 환율을 받고, 그 밖(미리보기)은 저장 환율만 쓴다 */
 const NATIVE = typeof window.Android === 'object' && window.Android ? window.Android : null;
 /* 웹앱을 만들 때 빌드 번호(예: 1.10)가 여기에 들어가요. 앱(APK)은 폰에 설치된 버전 번호를 써요 */
-const BUILD = '2.0.10';
-const CODE = 46; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
+const BUILD = '2.0.11';
+const CODE = 47; /* apktool.yml versionCode — 새 버전 비교용 (syncver가 맞춤) */
 const APP = { name: '가늠', version: '', label: '', repo: 'mini-2026/ganeum', preview: !NATIVE && !/github\.io$/.test(location.hostname), shareBase: 'https://mini-2026.github.io/ganeum/' };
 APP.web = !NATIVE && !APP.preview;
 /* 아이폰 웹앱: 한 번 열면 인터넷 없이도 열리게 (같은 주소의 다른 앱 저장분은 건드리지 않는 sw.js) */
@@ -15,6 +17,9 @@ if (APP.web && 'serviceWorker' in navigator && window.isSecureContext && /\/gane
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 무시 */ }); });
 }
 const NOTES = [
+  { v: 'v2.0.11', d: '2026.12.31', items: [
+    "🔤 글꼴·기호·이모지를 앱에 넣었어요. 휴대폰이나 폰 글꼴 설정이 달라도 똑같이 보여요",
+  ] },
   { v: 'v2.0.10', d: '2026.12.30', items: [
     "🧾 여행 지출 목록이 생겼어요. 메모를 남기고, 잘못 넣은 것만 골라 지울 수 있어요",
     "💱 실제로 환전한 환율을 '내 환율'로 넣어 계산할 수 있어요",
@@ -2025,8 +2030,8 @@ function keepPw(pw) { const i = $('#bkPw', el.sheet); if (i) { i.value = pw; try
     bakHost.style.cssText = 'flex:none;padding:calc(8px + env(safe-area-inset-top,0px)) 0 4px'; // 버튼을 덮지 않게 자리를 차지하는 줄로
     $('#app').prepend(bakHost);
     var sr = bakHost.attachShadow ? bakHost.attachShadow({ mode: 'open' }) : bakHost;
-    sr.innerHTML = '<style>:host{all:initial}' +
-      '.b{font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;display:flex;align-items:center;gap:10px;' +
+    sr.innerHTML = '<style>:host{all:initial}button{font-family:inherit}' +
+      '.b{font:15px/1.5 NotoKR,NotoKRx,AppSym,AppEmoji,system-ui,sans-serif;display:flex;align-items:center;gap:10px;' +
       'margin:0 10px;padding:12px 14px;border-radius:16px;background:#fffdf2;border:1px solid #F5B400;' +
       'box-shadow:0 6px 20px rgba(0,0,0,.14);color:#16202b;box-sizing:border-box;pointer-events:auto}' +
       '.t{flex:1;min-width:0}.t b{display:block;font-size:15px;font-weight:700}.t small{display:block;color:#4a5664;font-size:13px;margin-top:2px}' +
@@ -2561,7 +2566,7 @@ if (INAPP) { let w = 0; try { w = +localStorage.getItem(UPD_KEY) || 0; } catch (
     if (tw && tw.parentNode) tw.parentNode.removeChild(tw);
     tw = document.createElement('div');
     tw.setAttribute('role', 'status');
-    tw.style.cssText = 'position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147483000;width:min(92vw,420px);max-width:min(92vw,420px);box-sizing:border-box;padding:10px 12px 10px 14px;border-radius:14px;background:rgba(32,32,36,.94);color:#fff;font:14px/1.45 system-ui,-apple-system,sans-serif;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25)';
+    tw.style.cssText = 'position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147483000;width:min(92vw,420px);max-width:min(92vw,420px);box-sizing:border-box;padding:10px 12px 10px 14px;border-radius:14px;background:rgba(32,32,36,.94);color:#fff;font:14px/1.45 NotoKR,NotoKRx,AppSym,AppEmoji,system-ui,sans-serif;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25)';
     var sp = document.createElement('span'); sp.textContent = msg; sp.style.flex = '1'; tw.appendChild(sp);
     if (btn) {
       var b = document.createElement('button'); b.type = 'button'; b.textContent = btn;

@@ -1,9 +1,17 @@
 <!doctype html>
 <html lang="ko" data-theme="light">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src https://open.er-api.com https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/ https://latest.currency-api.pages.dev https://api.github.com; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' 'unsafe-inline'; font-src 'self' file: data:; img-src 'self' data: blob:; connect-src https://open.er-api.com https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/ https://latest.currency-api.pages.dev https://api.github.com; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>가늠 계산기</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<style>
+<style>/* 앱 전용 글꼴: 어떤 폰을 써도 글자·기호·이모지가 똑같이 보여요 (tools/font.py로 만들어요) */
+@font-face{font-family:NotoKR;src:url(fonts/noto-400.woff2) format("woff2");font-weight:100 500;font-display:block}
+@font-face{font-family:NotoKR;src:url(fonts/noto-700.woff2) format("woff2");font-weight:600 900;font-display:block}
+@font-face{font-family:NotoKRx;src:url(fonts/noto-rest.woff2) format("woff2");font-weight:400;font-display:block}
+@font-face{font-family:AppSym;src:url(fonts/sym.woff2) format("woff2");font-weight:100 900;font-display:block}
+/* 색 이모지 글꼴을 못 쓰는 옛 브라우저는 이 줄을 건너뛰고 폰 이모지를 써요 */
+@font-face{font-family:AppEmoji;src:url(fonts/emoji.woff2) format("woff2") tech(color-sbix);font-weight:100 900;font-display:block}
+button,input,select,textarea{font-family:inherit}
+
 /* Layout: one phone column (max 440px) — readout grows from the top, preset strip + 4×5 keypad dock at the bottom, tab bar with the version at bottom-left */
 :root{
   /* 지폐색 팔레트: 만원 jade(주요 동작) · 오만원 gold(자주 쓴 계산) · 오천원 brick(지우기·오류) · 천원 blue(환율) */
@@ -14,8 +22,8 @@
   --brick:#b3402a;--blue:#2b5a97;--blue-soft:#dde6f2;
   --toast-bg:#13201a;--toast-fg:#eef3f0;--toast-act:#8fdcb9;
   --scrim:rgba(12,24,18,.42);--shadow:0 12px 32px rgba(18,40,30,.18);
-  --ui:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",-apple-system,BlinkMacSystemFont,Roboto,system-ui,sans-serif;
-  --num:-apple-system,BlinkMacSystemFont,"SF Pro Display",Roboto,"Segoe UI","Noto Sans",system-ui,sans-serif;
+  --ui:NotoKR,NotoKRx,AppSym,AppEmoji,system-ui,sans-serif;
+  --num:NotoKR,NotoKRx,AppSym,AppEmoji,system-ui,sans-serif;
   --key-h:clamp(48px,7.4vh,68px);
 }
 @supports (height:1dvh){:root{--key-h:clamp(48px,7.4dvh,68px)}}
@@ -313,29 +321,29 @@ details.olds>summary::after{content:"▾";margin-left:6px}details.olds[open]>sum
 .leave-ask{position:sticky;bottom:0;z-index:20;margin:12px 0 0;padding:14px;border-radius:14px;background:#1F2430;color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.28)}.leave-ask p{margin:0 0 10px;font-size:15px;font-weight:600;line-height:1.4;color:#fff}.leave-row{display:flex;gap:8px}.leave-row button{flex:1;min-height:48px;border:0;border-radius:10px;font:inherit;font-size:15px;font-weight:600;cursor:pointer;background:rgba(255,255,255,.14);color:#fff}.leave-row .la-save{background:#FFD24A;color:#1F2430}.leave-ask .la-never{display:block;width:100%;margin-top:8px;min-height:48px;border:0;background:none;color:rgba(255,255,255,.85);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}.leave-note{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 12px);transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:12px;max-width:92vw;padding:10px 14px;border-radius:12px;background:#1F2430;color:#fff;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.28)}.leave-note button{min-height:48px;padding:0 10px;border:0;border-radius:8px;background:rgba(255,255,255,.16);color:#fff;font:inherit;font-weight:700;cursor:pointer}
 
 /* 버전 표시 — 모든 앱·게임 공통(크기·모양·색 같게, 12/13). 12/27부터 바탕 없이 글자만, 앞 두 자리만. 평소: 회색(어두운 화면 흰색) / 업데이트 필요: 노란 굵은 글씨 */
-.ver span{display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;height:26px!important;min-height:26px!important;width:auto!important;min-width:0!important;padding:0 10px!important;border:0!important;border-radius:999px!important;background:transparent!important;color:#4A515C!important;box-shadow:none!important;font:700 12px/1 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif!important;letter-spacing:0!important;text-decoration:none!important;text-shadow:none!important;opacity:1!important;position:relative!important}
+.ver span{display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;height:26px!important;min-height:26px!important;width:auto!important;min-width:0!important;padding:0 10px!important;border:0!important;border-radius:999px!important;background:transparent!important;color:#4A515C!important;box-shadow:none!important;font:700 12px/1 NotoKR,NotoKRx,AppSym,AppEmoji,system-ui,sans-serif!important;letter-spacing:0!important;text-decoration:none!important;text-shadow:none!important;opacity:1!important;position:relative!important}
 .ver.new span{color:#A86400!important;-webkit-text-stroke:.5px #A86400;font-weight:900!important}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ver span{color:#fff!important}:root:not([data-theme="light"]) .ver.new span{color:#FFD34D!important;-webkit-text-stroke:.5px #FFD34D}}
 :root[data-theme="dark"] .ver span{color:#fff!important}:root[data-theme="dark"] .ver.new span{color:#FFD34D!important;-webkit-text-stroke:.5px #FFD34D}
 .ver span::after{content:"";position:absolute;inset:-11px -8px}
 /* 정보 창 — 모든 앱·게임 같은 카드 묶음(12/13). 아래 앱 CSS를 덮어써요 */
 .ai-sheet{--ai-bg:#F4F5F7;--ai-card:#FFFFFF;--ai-ink:#1C2128;--ai-ink2:#5B6472;--ai-line:#E4E7EB;--ai-btn:#EEF0F3}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ai-sheet{--ai-bg:#1B1F27;--ai-card:#242A35;--ai-ink:#EDEFF3;--ai-ink2:#A9B1BE;--ai-line:#343B48;--ai-btn:#323947}}:root[data-theme="dark"] .ai-sheet{--ai-bg:#1B1F27;--ai-card:#242A35;--ai-ink:#EDEFF3;--ai-ink2:#A9B1BE;--ai-line:#343B48;--ai-btn:#323947}
-.ai-sheet{background:var(--ai-bg)!important;color:var(--ai-ink)!important;border:0!important;border-radius:24px 24px 0 0!important;box-shadow:0 -8px 30px rgba(0,0,0,.18)!important;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif!important;font-size:15px!important;line-height:1.55!important;word-break:keep-all}
-.ai-sheet .ai-h{display:flex!important;align-items:center;gap:10px;margin:6px 0 0!important;padding-right:48px;font:800 22px/1.3 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif!important;color:var(--ai-ink)!important}
-.ai-sheet .ai-v{display:inline-flex!important;align-items:center;height:26px;padding:0 10px!important;margin:0!important;border-radius:999px!important;background:#FFFFFF!important;color:#6B6F76!important;box-shadow:inset 0 0 0 1.5px #D9DCE1!important;font:700 12px/1 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif!important}
+.ai-sheet{background:var(--ai-bg)!important;color:var(--ai-ink)!important;border:0!important;border-radius:24px 24px 0 0!important;box-shadow:0 -8px 30px rgba(0,0,0,.18)!important;font-family:NotoKR,NotoKRx,AppSym,AppEmoji,system-ui,sans-serif!important;font-size:15px!important;line-height:1.55!important;word-break:keep-all}
+.ai-sheet .ai-h{display:flex!important;align-items:center;gap:10px;margin:6px 0 0!important;padding-right:48px;font:800 22px/1.3 NotoKR,NotoKRx,AppSym,AppEmoji,system-ui,sans-serif!important;color:var(--ai-ink)!important}
+.ai-sheet .ai-v{display:inline-flex!important;align-items:center;height:26px;padding:0 10px!important;margin:0!important;border-radius:999px!important;background:#FFFFFF!important;color:#6B6F76!important;box-shadow:inset 0 0 0 1.5px #D9DCE1!important;font:700 12px/1 NotoKR,NotoKRx,AppSym,AppEmoji,system-ui,sans-serif!important}
 .ai-sheet .ai-v.up{background:#FFE58A!important;color:#7A4F00!important;box-shadow:inset 0 0 0 1.5px #F5B400!important}
 .ai-sheet .ai-card{background:var(--ai-card);border-radius:16px;padding:14px 16px;margin:12px 0 0}
-.ai-sheet .ai-t{display:block;margin:0 0 8px!important;padding:0!important;border:0!important;font:800 15px/1.4 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif!important;color:var(--ai-ink)!important;text-transform:none}
+.ai-sheet .ai-t{display:block;margin:0 0 8px!important;padding:0!important;border:0!important;font:800 15px/1.4 NotoKR,NotoKRx,AppSym,AppEmoji,system-ui,sans-serif!important;color:var(--ai-ink)!important;text-transform:none}
 .ai-sheet .ai-st{margin:0 0 10px!important;font-weight:700!important;font-size:15px!important;color:var(--ai-ink)!important}
 .ai-sheet .ai-card p,.ai-sheet .ai-card li,.ai-sheet .ai-card summary{color:var(--ai-ink2)!important;font-size:14px!important}
 .ai-sheet .ai-card .ai-st{color:var(--ai-ink)!important;font-size:15px!important}
 .ai-sheet .ai-row,.ai-sheet .ai-card .two,.ai-sheet .ai-card .row{display:flex!important;flex-wrap:wrap;gap:8px!important;grid-template-columns:none!important}
 .ai-sheet .ai-row>p,.ai-sheet .ai-row>.upbar{flex-basis:100%}
-.ai-sheet .ai-card .btn,.ai-sheet .ai-card button.btn{flex:1 1 0;display:inline-flex!important;align-items:center;justify-content:center;width:auto!important;min-height:44px!important;margin:0!important;padding:10px 14px!important;border:0!important;border-radius:12px!important;background:var(--ai-btn)!important;color:var(--ai-ink)!important;box-shadow:none!important;font:700 15px/1.3 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif!important}
+.ai-sheet .ai-card .btn,.ai-sheet .ai-card button.btn{flex:1 1 0;display:inline-flex!important;align-items:center;justify-content:center;width:auto!important;min-height:44px!important;margin:0!important;padding:10px 14px!important;border:0!important;border-radius:12px!important;background:var(--ai-btn)!important;color:var(--ai-ink)!important;box-shadow:none!important;font:700 15px/1.3 NotoKR,NotoKRx,AppSym,AppEmoji,system-ui,sans-serif!important}
 .ai-sheet .ai-upd .btn.pri,.ai-sheet .ai-upd .btn.main,.ai-sheet #updRow .btn.pri,.ai-sheet #updRow .btn.main{background:#FFE58A!important;color:#7A4F00!important;box-shadow:inset 0 0 0 1.5px #F5B400!important}
-.ai-sheet .ai-card input{width:100%;box-sizing:border-box;min-height:44px;margin:0 0 8px;padding:10px 12px;border:1px solid var(--ai-line)!important;border-radius:12px!important;background:var(--ai-bg)!important;color:var(--ai-ink)!important;font:15px system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+.ai-sheet .ai-card input{width:100%;box-sizing:border-box;min-height:44px;margin:0 0 8px;padding:10px 12px;border:1px solid var(--ai-line)!important;border-radius:12px!important;background:var(--ai-bg)!important;color:var(--ai-ink)!important;font:15px NotoKR,NotoKRx,AppSym,AppEmoji,system-ui,sans-serif}
 .ai-sheet .note{margin:0!important;padding:10px 0!important;border:0!important;border-bottom:1px solid var(--ai-line)!important;background:none!important;border-radius:0!important}.ai-sheet .note:last-child{border-bottom:0!important}
-.ai-sheet .note b{display:block;font:800 14px system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif!important;color:var(--ai-ink)!important}.ai-sheet .note ul{margin:4px 0 0;padding-left:18px}
+.ai-sheet .note b{display:block;font:800 14px NotoKR,NotoKRx,AppSym,AppEmoji,system-ui,sans-serif!important;color:var(--ai-ink)!important}.ai-sheet .note ul{margin:4px 0 0;padding-left:18px}
 .ai-sheet .vtag.ai-v{vertical-align:middle}
 .ai-sheet .chip{height:44px!important;background:var(--ai-btn)!important;border:0!important;color:var(--ai-ink)!important}
 .ai-sheet .chip[aria-pressed="true"]{background:#FFE58A!important;color:#7A4F00!important;box-shadow:inset 0 0 0 1.5px #F5B400!important}

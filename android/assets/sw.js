@@ -2,7 +2,7 @@
    인터넷이 되면 항상 새 파일을 받아요(새 버전이 바로 보이게). 이 앱 경로 안의 같은 주소 파일만 다뤄요. */
 'use strict';
 const CACHE = 'ganeum-app-v1';
-const FILES = ['./', 'index.html', 'app.js'];
+const FILES = ['./', 'index.html', 'app.js', 'fonts/noto-400.woff2', 'fonts/noto-700.woff2', 'fonts/sym.woff2', 'fonts/emoji.woff2'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).catch(() => { /* 무시 */ }).then(() => self.skipWaiting()));
 });
